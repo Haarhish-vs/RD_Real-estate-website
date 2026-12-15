@@ -4,27 +4,25 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
   ArrowUp,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Compass,
-  LoaderCircle,
   Map,
+  MessageCircle,
   Move3D,
   RotateCcw,
   X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import type { CameraPreset } from "@/components/3d/scenes/momitha-scene";
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import type { CameraPreset, MomithaSceneProps } from "@/components/3d/scenes/momitha-scene";
 import { momithaPlots } from "@/features/projects/momitha-data";
-
-const MomithaScene = dynamic(
-  () => import("@/components/3d/scenes/momitha-scene").then((module) => module.MomithaScene),
-  { ssr: false },
-);
+import { PlotLeadModal, type PlotLeadKind } from "@/features/projects/plot-lead-modal";
 
 export function PropertyExplorer() {
+  const [MomithaScene, setMomithaScene] = useState<ComponentType<MomithaSceneProps> | null>(null);
   const [selectedPlotId, setSelectedPlotId] = useState<number | null>(null);
   const [introPlaying, setIntroPlaying] = useState(false);
   const [introRunId, setIntroRunId] = useState(1);
@@ -32,26 +30,32 @@ export function PropertyExplorer() {
   const [resetKey, setResetKey] = useState(0);
   const [zoomStep, setZoomStep] = useState(0);
   const [sceneReady, setSceneReady] = useState(false);
-  const [webglAvailable, setWebglAvailable] = useState(true);
+  const [sceneLoadError, setSceneLoadError] = useState<string | null>(null);
+  const [leadKind, setLeadKind] = useState<PlotLeadKind | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    import("@/components/3d/scenes/momitha-scene")
+      .then((module) => {
+        if (active) setMomithaScene(() => module.MomithaScene);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setSceneLoadError(error instanceof Error ? error.message : "The 3D scene failed to load.");
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const selectedPlot = useMemo(
     () => momithaPlots.find((plot) => plot.id === selectedPlotId),
     [selectedPlotId],
   );
-  const isCinematic = webglAvailable && (!sceneReady || introPlaying);
-
-  useLayoutEffect(() => {
-    const className = "rd-cinematic-opening";
-    document.body.classList.toggle(className, isCinematic);
-    return () => document.body.classList.remove(className);
-  }, [isCinematic]);
-
-  useEffect(() => {
-    const canvas = document.createElement("canvas");
-    const context = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
-    setWebglAvailable(Boolean(context));
-    context?.getExtension("WEBGL_lose_context")?.loseContext();
-  }, []);
+  const isCinematic = introPlaying;
 
   const completeIntro = useCallback(() => {
     setIntroPlaying(false);
@@ -90,7 +94,7 @@ export function PropertyExplorer() {
     <div className={isCinematic ? "explorer-layout is-cinematic" : "explorer-layout"} id="explore">
       <div className="explorer-stage">
         <div className="scene-viewport" aria-label="Interactive Momitha Avenue 3D plot layout">
-          {webglAvailable ? (
+          {MomithaScene ? (
             <MomithaScene
               sceneReady={sceneReady}
               introPlaying={introPlaying}
@@ -107,17 +111,16 @@ export function PropertyExplorer() {
                 setIntroPlaying(true);
               }}
             />
+          ) : sceneLoadError ? (
+            <SceneFallback reason={sceneLoadError} />
           ) : (
-            <SceneFallback />
-          )}
-
-          {!sceneReady && webglAvailable && (
-            <div className="scene-loading" role="status" aria-label="Loading 3D landscape">
-              <LoaderCircle className="loading-spinner" size={24} aria-hidden="true" />
+            <div className="scene-loading" role="status">
+              <span className="scene-loading-mark" aria-hidden="true">RD</span>
+              <span>Preparing the interactive masterplan</span>
             </div>
           )}
 
-          {sceneReady && !introPlaying && webglAvailable && (
+          {sceneReady && !introPlaying && (
             <div className="scene-controls" aria-label="3D camera controls">
               <div className="camera-presets">
                 <button
@@ -236,6 +239,24 @@ export function PropertyExplorer() {
             <p className="detail-note">
               Availability, dimensions and pricing are not shown because verified details were not provided.
             </p>
+            <div className="plot-lead-actions">
+              <button
+                className="plot-lead-button is-primary"
+                type="button"
+                onClick={() => setLeadKind("enquiry")}
+              >
+                <MessageCircle size={17} aria-hidden="true" />
+                Enquire About This Plot
+              </button>
+              <button
+                className="plot-lead-button"
+                type="button"
+                onClick={() => setLeadKind("visit")}
+              >
+                <CalendarDays size={17} aria-hidden="true" />
+                Schedule a Site Visit
+              </button>
+            </div>
             <div className="plot-navigation" aria-label="Navigate between plots">
               <button
                 className="plot-navigation-button"
@@ -282,7 +303,7 @@ export function PropertyExplorer() {
               onClick={() => setSelectedPlotId(plot.id)}
               aria-label={`Select plot ${plot.id}`}
               aria-pressed={selectedPlotId === plot.id}
-              disabled={!sceneReady || introPlaying || !webglAvailable}
+              disabled={introPlaying}
             >
               {plot.id}
             </button>
@@ -292,17 +313,25 @@ export function PropertyExplorer() {
           Conceptual, brochure-traced visualization only. Not survey-approved or suitable for engineering use.
         </p>
       </aside>
+      {leadKind && selectedPlot && (
+        <PlotLeadModal
+          key={`${leadKind}-${selectedPlot.id}`}
+          kind={leadKind}
+          plot={selectedPlot}
+          onClose={() => setLeadKind(null)}
+        />
+      )}
     </div>
   );
 }
 
-function SceneFallback() {
+function SceneFallback({ reason }: { reason: string }) {
   return (
     <div className="scene-fallback">
       <div>
         <span className="eyebrow">3D view unavailable</span>
         <h3>Explore the brochure plan</h3>
-        <p>Choose a plot number in the selector to view its brochure area.</p>
+        <p>{reason}</p>
       </div>
       <Image
         className="scene-fallback-plan"

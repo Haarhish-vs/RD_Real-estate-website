@@ -52,44 +52,108 @@ const supabase = createClient(supabaseUrl, serviceRoleKey, {
   },
 });
 
-const escapedEmail = email.replace(/[\\%_]/g, "\\$&");
-const { data: existingAdmin, error: lookupError } = await supabase
+const { data: adminRows, error: lookupError } = await supabase
   .from("admin_users")
-  .select("id")
-  .ilike("email", escapedEmail)
-  .maybeSingle();
+  .select("id, auth_user_id, email, full_name, is_active")
+  .ilike("email", email.replace(/[\\%_]/g, "\\$&"))
+  .limit(2);
 
 if (lookupError) {
   throw new Error("Could not safely check for an existing admin account");
 }
 
-if (existingAdmin) {
-  await removeBootstrapVariablesFromEnvFile();
-  console.log("An admin account already exists; no account changes were made.");
-} else {
-  const fullName = requiredEnvironmentVariable("BOOTSTRAP_ADMIN_FULL_NAME");
-  const password = requiredEnvironmentVariable("BOOTSTRAP_ADMIN_PASSWORD");
-  if (password.length < 16 || password.length > 256) {
-    throw new Error("BOOTSTRAP_ADMIN_PASSWORD must be between 16 and 256 characters");
-  }
-
-  const passwordHash = await argon2.hash(password, {
-    type: argon2.argon2id,
-    memoryCost: 19 * 1024,
-    timeCost: 2,
-    parallelism: 1,
-  });
-  const { error: insertError } = await supabase.from("admin_users").insert({
-    email,
-    full_name: fullName,
-    password_hash: passwordHash,
-    is_active: true,
-  });
-
-  if (insertError) {
-    throw new Error("Could not create the initial admin account");
-  }
-
-  await removeBootstrapVariablesFromEnvFile();
-  console.log("Initial admin account created; temporary bootstrap variables were removed.");
+if (adminRows.length > 1) {
+  throw new Error("Multiple admin profiles match the bootstrap email");
 }
+
+const fullName = requiredEnvironmentVariable("BOOTSTRAP_ADMIN_FULL_NAME");
+const password = requiredEnvironmentVariable("BOOTSTRAP_ADMIN_PASSWORD");
+if (password.length < 16 || password.length > 256) {
+  throw new Error("BOOTSTRAP_ADMIN_PASSWORD must be between 16 and 256 characters");
+}
+
+const { data: profiles, error: profilesError } = await supabase
+  .from("admin_users")
+  .select("id")
+  .limit(2);
+
+if (profilesError) {
+  throw new Error("Could not safely verify the existing admin profiles");
+}
+if (!adminRows[0] && profiles.length > 0) {
+  throw new Error("An admin profile already exists; refusing to create another admin");
+}
+
+const { data: userPage, error: usersError } = await supabase.auth.admin.listUsers({
+  page: 1,
+  perPage: 1000,
+});
+if (usersError) {
+  throw new Error("Could not check Supabase Auth for the bootstrap account");
+}
+
+const existingAuthUser = userPage.users.find(
+  (user) => user.email?.toLowerCase() === email,
+);
+let authUser = existingAuthUser;
+
+if (adminRows[0]?.auth_user_id && adminRows[0].auth_user_id !== existingAuthUser?.id) {
+  throw new Error("The existing admin profile is linked to a different Auth user");
+}
+
+if (authUser) {
+  const { data, error } = await supabase.auth.admin.updateUserById(authUser.id, {
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: fullName },
+  });
+  if (error || !data.user) {
+    throw new Error("Could not update the existing Supabase Auth account");
+  }
+  authUser = data.user;
+} else {
+  const { data, error } = await supabase.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: fullName },
+  });
+  if (error || !data.user) {
+    throw new Error("Could not create the Supabase Auth admin account");
+  }
+  authUser = data.user;
+}
+
+const passwordHash = await argon2.hash(password, {
+  type: argon2.argon2id,
+  memoryCost: 19 * 1024,
+  timeCost: 2,
+  parallelism: 1,
+});
+const profile = adminRows[0];
+const profileResult = profile
+  ? await supabase
+      .from("admin_users")
+      .update({
+        auth_user_id: authUser.id,
+        email,
+        full_name: fullName,
+        password_hash: passwordHash,
+        is_active: true,
+      })
+      .eq("id", profile.id)
+  : await supabase.from("admin_users").insert({
+      id: authUser.id,
+      auth_user_id: authUser.id,
+      email,
+      full_name: fullName,
+      password_hash: passwordHash,
+      is_active: true,
+    });
+
+if (profileResult.error) {
+  throw new Error("Could not link the Supabase Auth account to the admin profile");
+}
+
+await removeBootstrapVariablesFromEnvFile();
+console.log("Supabase Auth admin account created and linked; temporary bootstrap variables were removed.");

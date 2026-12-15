@@ -1,0 +1,1912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RD HOMES — Mohitha Avenue | Interactive 3D House Experience</title>
+  <meta name="description" content="Cinematic 3D construction & interactive walkthrough for RD HOMES - Mohitha Avenue, Okai, Kudavasal. 1,150 sq.ft. Built-up on 1,495 sq.ft. Plot." />
+
+  <!-- Google Fonts: Cormorant Garamond & Manrope -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            midnight: '#050B1B',
+            deepnavy: '#111C32',
+            gold: '#C99A38',
+            lightgold: '#E8C875',
+            ivory: '#F5F2EA',
+          },
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans: ['"Manrope"', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Import Map for Three.js & OrbitControls -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050B1B;
+      color: #F5F2EA;
+      font-family: 'Manrope', sans-serif;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+    .glass-panel {
+      background: rgba(17, 28, 50, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(201, 154, 56, 0.35);
+      box-shadow: 0 12px 36px rgba(5, 11, 27, 0.55);
+    }
+    .glass-dark {
+      background: rgba(5, 11, 27, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(201, 154, 56, 0.4);
+    }
+    .gold-gradient {
+      background: linear-gradient(135deg, #C99A38 0%, #E8C875 50%, #C99A38 100%);
+      color: #050B1B;
+    }
+    .gold-gradient:hover {
+      filter: brightness(1.07);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Custom Joystick styling */
+    #touch-joystick-base {
+      width: 112px;
+      height: 112px;
+      border-radius: 9999px;
+      background: rgba(17, 28, 50, 0.72);
+      border: 1.5px solid rgba(201, 154, 56, 0.55);
+      backdrop-filter: blur(8px);
+      position: relative;
+      touch-action: none;
+    }
+    #touch-joystick-knob {
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #C99A38, #E8C875);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(201, 154, 56, 0.5); }
+      50% { box-shadow: 0 0 0 8px rgba(201, 154, 56, 0); }
+    }
+    .pulse-gold {
+      animation: pulseGold 2.4s infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading Overlay -->
+  <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-midnight px-6 text-center transition-opacity duration-700">
+    <!-- RD HOMES Emblem SVG -->
+    <div class="mb-5 flex flex-col items-center">
+      <svg class="w-20 h-20 mb-3" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="60" cy="60" r="54" stroke="#C99A38" stroke-width="2.5" fill="#111C32"/>
+        <path d="M26 62L60 32L94 62" stroke="#E8C875" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M36 58L60 38L84 58" stroke="#C99A38" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="46" y="24" width="8" height="16" fill="#C99A38" rx="1"/>
+        <rect x="57" y="19" width="9" height="21" fill="#E8C875" rx="1"/>
+        <text x="60" y="80" text-anchor="middle" fill="#F5F2EA" font-family="Cormorant Garamond, serif" font-weight="700" font-size="27" letter-spacing="1">RD</text>
+        <text x="60" y="94" text-anchor="middle" fill="#E8C875" font-family="Manrope, sans-serif" font-weight="600" font-size="7.5" letter-spacing="2">HOMES</text>
+      </svg>
+      <h1 class="font-serif text-3xl sm:text-4xl font-bold tracking-wide text-ivory">RD HOMES</h1>
+      <p class="text-xs sm:text-sm uppercase tracking-[0.22em] text-lightgold mt-1">Real Estate, Construction &amp; Developers</p>
+    </div>
+
+    <div class="w-full max-w-xs bg-deepnavy rounded-full h-2 overflow-hidden border border-gold/30 mb-3">
+      <div id="loading-bar" class="h-full gold-gradient transition-all duration-300" style="width: 15%"></div>
+    </div>
+    <p id="loading-text" class="text-xs text-ivory/75 tracking-wide">Generating architectural materials &amp; 3D site...</p>
+  </div>
+
+  <!-- WebGL Fallback Notice -->
+  <div id="webgl-fallback" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-midnight p-6 text-center">
+    <div class="glass-panel rounded-2xl p-8 max-w-md">
+      <h2 class="font-serif text-2xl font-bold text-lightgold mb-2">3D Graphics Unavailable</h2>
+      <p class="text-sm text-ivory/85 leading-relaxed mb-5">
+        Your browser or device currently has WebGL disabled. Please enable hardware acceleration or use a modern browser to explore the interactive 3D house experience for <strong>RD HOMES — Mohitha Avenue</strong>.
+      </p>
+      <div class="text-xs text-ivory/70 space-y-1 border-t border-gold/25 pt-4">
+        <p><strong>Location:</strong> Mohitha Avenue, Okai, Kudavasal</p>
+        <p><strong>Specs:</strong> 1,150 sq.ft. Built-up | 1,495 sq.ft. Plot | 2 BHK</p>
+        <p><strong>Contact:</strong> +91 99443 53041 / +91 94432 58645</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D Viewport Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="fixed top-0 left-0 right-0 z-30 pointer-events-none px-3 pt-3 sm:px-6 sm:pt-4">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+      <!-- Brand Identity Pill -->
+      <div class="glass-panel pointer-events-auto rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-2.5 sm:gap-3">
+        <svg class="w-9 h-9 sm:w-10 sm:h-10 shrink-0" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="60" cy="60" r="54" stroke="#C99A38" stroke-width="3" fill="#050B1B"/>
+          <path d="M26 62L60 32L94 62" stroke="#E8C875" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="56" y="21" width="9" height="19" fill="#C99A38" rx="1"/>
+          <text x="60" y="83" text-anchor="middle" fill="#F5F2EA" font-family="Cormorant Garamond, serif" font-weight="700" font-size="29">RD</text>
+        </svg>
+        <div class="leading-tight">
+          <div class="flex items-center gap-2">
+            <span class="font-serif text-lg sm:text-xl font-bold tracking-wide text-ivory">RD HOMES</span>
+            <span class="hidden md:inline-block text-[10px] uppercase tracking-widest px-2 py-0.5 rounded-full bg-gold/20 text-lightgold border border-gold/40">Mohitha Avenue</span>
+          </div>
+          <p class="text-[10px] sm:text-xs text-ivory/70 truncate max-w-[140px] sm:max-w-none">Okai, Kudavasal • 1,150 Sq.Ft.</p>
+        </div>
+      </div>
+
+      <!-- Primary Mode Switcher (Desktop Center) -->
+      <nav aria-label="View Modes" class="hidden lg:flex glass-panel pointer-events-auto rounded-2xl p-1.5 items-center gap-1">
+        <button data-mode="construction" class="mode-btn px-3.5 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all text-ivory/80 hover:text-ivory">
+          Build Sequence
+        </button>
+        <button data-mode="exterior" class="mode-btn px-3.5 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all text-ivory/80 hover:text-ivory">
+          Exterior 360°
+        </button>
+        <button data-mode="interior" class="mode-btn px-3.5 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all text-ivory/80 hover:text-ivory">
+          Interior Walkthrough
+        </button>
+        <button data-mode="dollhouse" class="mode-btn px-3.5 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all text-ivory/80 hover:text-ivory">
+          Dollhouse &amp; Plan
+        </button>
+      </nav>
+
+      <!-- Right Utility Actions -->
+      <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+        <!-- Day / Evening Lighting Toggle -->
+        <button id="btn-lighting" title="Toggle Daylight / Evening Lighting" class="glass-panel rounded-xl p-2.5 sm:px-3.5 sm:py-2.5 flex items-center gap-1.5 text-xs font-medium text-ivory hover:border-lightgold transition-all">
+          <svg id="icon-sun" class="w-4 h-4 text-lightgold" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="icon-moon" class="w-4 h-4 text-lightgold hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <span id="lighting-label" class="hidden sm:inline">Daylight</span>
+        </button>
+
+        <!-- Reset Camera -->
+        <button id="btn-reset-cam" title="Reset Camera" class="glass-panel rounded-xl p-2.5 text-ivory hover:text-lightgold hover:border-lightgold transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+        </button>
+
+        <!-- Specs & Enquiry CTA -->
+        <button id="btn-enquiry" class="gold-gradient rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-2.5 text-xs font-bold tracking-wide shadow-lg transition-transform active:scale-95 flex items-center gap-1.5">
+          <span>Enquire</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path d="M5 12h14M12 5l7 7-7 7"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile/Tablet Secondary Mode Strip -->
+    <div class="lg:hidden mt-2 flex justify-center pointer-events-auto">
+      <div class="glass-panel rounded-xl p-1 flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
+        <button data-mode="construction" class="mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap text-ivory/80">
+          Build
+        </button>
+        <button data-mode="exterior" class="mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap text-ivory/80">
+          Exterior 360°
+        </button>
+        <button data-mode="interior" class="mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap text-ivory/80">
+          Interior
+        </button>
+        <button data-mode="dollhouse" class="mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap text-ivory/80">
+          Dollhouse / Plan
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating Room Badge (Visible during Interior / Dollhouse focus) -->
+  <div id="active-room-banner" class="hidden fixed top-24 sm:top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+    <div class="glass-dark rounded-full px-4 py-1.5 flex items-center gap-2 border border-gold/50">
+      <span class="w-2 h-2 rounded-full bg-lightgold animate-ping"></span>
+      <span id="active-room-title" class="font-serif text-base sm:text-lg font-semibold text-lightgold tracking-wide">Living Room</span>
+    </div>
+  </div>
+
+  <!-- 3D Projected Floor Plan Room Pins Container -->
+  <div id="plan-pins-layer" class="fixed inset-0 z-10 pointer-events-none overflow-hidden hidden"></div>
+
+  <!-- Touch Joystick & Look Hint for Mobile Free Walkthrough -->
+  <div id="mobile-walk-controls" class="hidden fixed bottom-36 left-4 right-4 z-20 pointer-events-none flex items-end justify-between md:hidden">
+    <div id="touch-joystick-base" class="pointer-events-auto">
+      <div id="touch-joystick-knob"></div>
+    </div>
+    <div class="glass-panel rounded-xl px-3 py-2 text-[11px] text-ivory/80 max-w-[150px] text-right">
+      Drag right side of screen to look around
+    </div>
+  </div>
+
+  <!-- Desktop WASD Walkthrough Helper Toast -->
+  <div id="desktop-walk-hint" class="hidden fixed top-24 right-6 z-20 glass-panel rounded-xl px-4 py-2.5 text-xs text-ivory/85 max-w-xs pointer-events-none">
+    <p class="font-semibold text-lightgold mb-0.5">Free Walkthrough Active</p>
+    <p class="text-[11px] text-ivory/75">Use <span class="text-ivory font-semibold">W A S D</span> or <span class="text-ivory font-semibold">Arrow Keys</span> to walk, and drag mouse to look around.</p>
+  </div>
+
+  <!-- Bottom Control Dock (Adapts smoothly to active mode) -->
+  <footer class="fixed bottom-0 left-0 right-0 z-30 pointer-events-none px-3 pb-3 sm:px-6 sm:pb-5">
+    <div class="max-w-5xl mx-auto">
+
+      <!-- 1. CONSTRUCTION TIMELINE PANEL -->
+      <div id="panel-construction" class="glass-panel pointer-events-auto rounded-2xl p-3.5 sm:p-4 transition-all">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div>
+            <span class="text-[10px] uppercase tracking-[0.2em] text-lightgold font-semibold block">Cinematic Construction Sequence</span>
+            <h2 id="construction-stage-title" class="font-serif text-lg sm:text-xl font-bold text-ivory">Stage 1: Empty Reddish-Brown Residential Plot</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-play-pause" class="rounded-xl px-3 py-1.5 text-xs font-semibold bg-midnight/80 border border-gold/40 text-ivory hover:border-lightgold transition-all">
+              Pause
+            </button>
+            <button id="btn-skip-construction" class="gold-gradient rounded-xl px-3.5 py-1.5 text-xs font-bold tracking-wide shadow transition-transform active:scale-95">
+              Skip to Completed House →
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Scrubbing Progress Bar -->
+        <div class="relative w-full h-2.5 bg-midnight rounded-full overflow-hidden border border-gold/30 cursor-pointer" id="construction-progress-track">
+          <div id="construction-progress-fill" class="h-full gold-gradient transition-all duration-75" style="width: 0%"></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-ivory/60 mt-1.5 font-medium">
+          <span>1. Sandy Plot</span>
+          <span>2. Foundation</span>
+          <span>3. Structure</span>
+          <span>4. Facade</span>
+          <span>5. Finishes</span>
+          <span>6. Compound</span>
+        </div>
+      </div>
+
+      <!-- 2. EXTERIOR 360 ELEVATION PRESETS PANEL -->
+      <div id="panel-exterior" class="hidden glass-panel pointer-events-auto rounded-2xl p-3 sm:p-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
+            <span class="text-[11px] uppercase tracking-wider text-lightgold font-semibold shrink-0 mr-1">Elevations:</span>
+            <button data-preset="hero" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gold text-midnight shrink-0">Hero 3/4</button>
+            <button data-preset="front" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/75 text-ivory/85 border border-gold/25 hover:border-gold shrink-0">Front</button>
+            <button data-preset="portico" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/75 text-ivory/85 border border-gold/25 hover:border-gold shrink-0">Portico &amp; Parking</button>
+            <button data-preset="right" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/75 text-ivory/85 border border-gold/25 hover:border-gold shrink-0">Right &amp; Stairs</button>
+            <button data-preset="left" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/75 text-ivory/85 border border-gold/25 hover:border-gold shrink-0">Left</button>
+            <button data-preset="rear" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/75 text-ivory/85 border border-gold/25 hover:border-gold shrink-0">Rear</button>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-2 border-t sm:border-t-0 border-gold/20 pt-2 sm:pt-0">
+            <button id="btn-replay-build" class="px-3 py-1.5 rounded-xl text-xs font-medium text-lightgold hover:bg-gold/10 border border-gold/30 transition-all">
+              ↻ Replay Build
+            </button>
+            <button id="btn-enter-house" class="gold-gradient px-3.5 py-1.5 rounded-xl text-xs font-bold shadow">
+              Enter Interior →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. INTERIOR WALKTHROUGH & ROOM NAVIGATION PANEL -->
+      <div id="panel-interior" class="hidden glass-panel pointer-events-auto rounded-2xl p-3 sm:p-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 pb-2 border-b border-gold/20">
+          <div class="flex items-center gap-1.5">
+            <button id="btn-submode-rooms" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-gold text-midnight transition-all">
+              Room Tour
+            </button>
+            <button id="btn-submode-walk" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory/85 border border-gold/30 hover:border-gold transition-all">
+              Free Walk (WASD / Touch)
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-to-dollhouse" class="px-3 py-1.5 rounded-xl text-xs font-medium text-lightgold border border-gold/35 hover:bg-gold/10">
+              Floor Plan
+            </button>
+            <button id="btn-back-exterior" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-midnight/80 text-ivory border border-gold/35 hover:border-lightgold">
+              ← Exterior
+            </button>
+          </div>
+        </div>
+
+        <!-- Room Selector Pills (Scrollable Bottom Sheet Bar on Mobile) -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button data-room="living" class="room-btn px-3 py-2 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Living Room</button>
+          <button data-room="bedroom1" class="room-btn px-3 py-2 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Bedroom 1 (Master)</button>
+          <button data-room="bedroom2" class="room-btn px-3 py-2 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Bedroom 2</button>
+          <button data-room="kitchen" class="room-btn px-3 py-2 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Modular Kitchen</button>
+          <button data-room="pooja" class="room-btn px-3 py-2 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Pooja Room</button>
+          <button data-room="bath1" class="room-btn px-3 py-2 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Toilet 1</button>
+          <button data-room="bath2" class="room-btn px-3 py-2 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Toilet 2</button>
+          <button data-room="parking" class="room-btn px-3 py-2 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Car Parking</button>
+        </div>
+      </div>
+
+      <!-- 4. DOLLHOUSE & FLOOR PLAN PANEL -->
+      <div id="panel-dollhouse" class="hidden glass-panel pointer-events-auto rounded-2xl p-3 sm:p-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 pb-2 border-b border-gold/20">
+          <div class="flex items-center gap-1.5">
+            <button id="btn-dollhouse-3d" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-gold text-midnight transition-all">
+              3D Roof-Off Dollhouse
+            </button>
+            <button id="btn-dollhouse-top" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory/85 border border-gold/30 hover:border-gold transition-all">
+              Top Floor Plan View
+            </button>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-ivory/80">
+            <span class="hidden sm:inline">1,150 Sq.Ft. Built-up • 1,495 Sq.Ft. Plot</span>
+            <button id="btn-dollhouse-exterior" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-midnight/80 text-ivory border border-gold/35 hover:border-lightgold">
+              Restore Roof &amp; Exterior
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <span class="text-[11px] uppercase tracking-wider text-lightgold font-semibold shrink-0 mr-1">Inspect Room:</span>
+          <button data-room="living" class="room-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Living Room</button>
+          <button data-room="bedroom1" class="room-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Bedroom 1</button>
+          <button data-room="bedroom2" class="room-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Bedroom 2</button>
+          <button data-room="kitchen" class="room-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Kitchen</button>
+          <button data-room="pooja" class="room-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Pooja Room</button>
+          <button data-room="bath1" class="room-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Toilet 1</button>
+          <button data-room="bath2" class="room-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Toilet 2</button>
+          <button data-room="parking" class="room-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory border border-gold/25 hover:border-gold shrink-0">Car Parking</button>
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- Property Specifications & Enquiry Modal -->
+  <div id="enquiry-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-midnight/80 backdrop-blur-md p-4 overflow-y-auto">
+    <div class="glass-dark rounded-3xl max-w-2xl w-full p-5 sm:p-8 relative border border-gold/45 shadow-2xl my-auto">
+      <button id="btn-close-enquiry" aria-label="Close modal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-deepnavy border border-gold/35 flex items-center justify-center text-ivory hover:text-lightgold">
+        ✕
+      </button>
+
+      <div class="mb-5">
+        <span class="text-[11px] uppercase tracking-[0.22em] text-lightgold font-semibold">RD HOMES — Real Estate, Construction &amp; Developers</span>
+        <h2 class="font-serif text-2xl sm:text-3xl font-bold text-ivory mt-1">Mohitha Avenue, Okai, Kudavasal</h2>
+        <p class="text-xs sm:text-sm text-ivory/75 mt-1">Independent Contemporary Residential Villa — Ready &amp; Custom Construction</p>
+      </div>
+
+      <!-- Verified Property Specifications Grid -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
+        <div class="bg-deepnavy/90 rounded-2xl p-3 border border-gold/25">
+          <span class="text-[10px] uppercase tracking-wider text-lightgold block">Built-Up Area</span>
+          <span class="font-serif text-lg font-bold text-ivory">1,150 Sq.Ft.</span>
+        </div>
+        <div class="bg-deepnavy/90 rounded-2xl p-3 border border-gold/25">
+          <span class="text-[10px] uppercase tracking-wider text-lightgold block">Plot Area</span>
+          <span class="font-serif text-lg font-bold text-ivory">1,495 Sq.Ft.</span>
+        </div>
+        <div class="bg-deepnavy/90 rounded-2xl p-3 border border-gold/25">
+          <span class="text-[10px] uppercase tracking-wider text-lightgold block">Configuration</span>
+          <span class="font-serif text-lg font-bold text-ivory">2 Bed • 2 Bath</span>
+        </div>
+        <div class="bg-deepnavy/90 rounded-2xl p-3 border border-gold/25">
+          <span class="text-[10px] uppercase tracking-wider text-lightgold block">Car Parking</span>
+          <span class="font-serif text-lg font-bold text-ivory">Covered Portico</span>
+        </div>
+        <div class="bg-deepnavy/90 rounded-2xl p-3 border border-gold/25">
+          <span class="text-[10px] uppercase tracking-wider text-lightgold block">Pooja Room</span>
+          <span class="font-serif text-lg font-bold text-ivory">Dedicated</span>
+        </div>
+        <div class="bg-deepnavy/90 rounded-2xl p-3 border border-gold/25">
+          <span class="text-[10px] uppercase tracking-wider text-lightgold block">Compound</span>
+          <span class="font-serif text-lg font-bold text-ivory">4-Side Wall</span>
+        </div>
+        <div class="bg-deepnavy/90 rounded-2xl p-3 border border-gold/25 col-span-2">
+          <span class="text-[10px] uppercase tracking-wider text-lightgold block">Water Supply</span>
+          <span class="font-serif text-lg font-bold text-ivory">Submersible CRI Bore</span>
+        </div>
+      </div>
+
+      <!-- Enquiry Form -->
+      <form id="enquiry-form" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-ivory/80 mb-1">Full Name</label>
+            <input type="text" required placeholder="Enter your name" class="w-full rounded-xl bg-deepnavy border border-gold/30 px-3.5 py-2.5 text-sm text-ivory placeholder-ivory/40 focus:outline-none focus:border-lightgold" />
+          </div>
+          <div>
+            <label class="block text-xs text-ivory/80 mb-1">Phone Number</label>
+            <input type="tel" required placeholder="+91 98XXX XXXXX" class="w-full rounded-xl bg-deepnavy border border-gold/30 px-3.5 py-2.5 text-sm text-ivory placeholder-ivory/40 focus:outline-none focus:border-lightgold" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-ivory/80 mb-1">Interest / Visit Preference</label>
+          <select class="w-full rounded-xl bg-deepnavy border border-gold/30 px-3.5 py-2.5 text-sm text-ivory focus:outline-none focus:border-lightgold">
+            <option>Schedule Site Visit — Mohitha Avenue, Okai, Kudavasal</option>
+            <option>Request Floor Plan &amp; Pricing Brochure</option>
+            <option>Custom Turnkey House Construction Enquiry</option>
+          </select>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+          <div class="text-xs text-ivory/80">
+            <span class="text-lightgold font-semibold block">Direct Sales Desk:</span>
+            <a href="tel:+919944353041" class="hover:text-lightgold underline">9944353041</a> &bull;
+            <a href="tel:+919443258645" class="hover:text-lightgold underline">9443258645</a>
+          </div>
+          <button type="submit" class="gold-gradient rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-wider shadow-lg">
+            Submit Enquiry
+          </button>
+        </div>
+      </form>
+
+      <div id="enquiry-success" class="hidden mt-4 rounded-2xl bg-emerald-950/80 border border-emerald-400/50 p-4 text-center">
+        <p class="font-serif text-lg font-bold text-emerald-300">Thank You for Your Interest in RD HOMES</p>
+        <p class="text-xs text-ivory/85 mt-1">Our property advisor for Mohitha Avenue, Okai, Kudavasal will contact you shortly.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Three.js Application Script -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. WEBGL CHECK & CORE ENGINE INITIALIZATION
+    // =========================================================================
+    function isWebGLAvailable() {
+      try {
+        const canvas = document.createElement('canvas');
+        return !!(window.WebGLRenderingContext && (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')));
+      } catch (e) {
+        return false;
+      }
+    }
+
+    const loadingScreen = document.getElementById('loading-screen');
+    const loadingBar = document.getElementById('loading-bar');
+    const loadingText = document.getElementById('loading-text');
+
+    if (!isWebGLAvailable()) {
+      loadingScreen.classList.add('hidden');
+      document.getElementById('webgl-fallback').classList.remove('hidden');
+      throw new Error('WebGL unavailable');
+    }
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#C8DCF0');
+    scene.fog = new THREE.FogExp2('#C8DCF0', 0.0085);
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 220);
+    camera.position.set(11.5, 6.2, 16.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.485;
+    controls.minDistance = 2.0;
+    controls.maxDistance = 36;
+    controls.target.set(0, 2.2, 0);
+
+    // =========================================================================
+    // 2. PROCEDURAL PBR TEXTURES (SOIL, TEAK WOOD, STUCCO, TILES, BRICK)
+    // =========================================================================
+    function createProceduralTextures() {
+      // A. Reddish-Brown Laterite Sand & Soil Texture
+      const soilCanvas = document.createElement('canvas');
+      soilCanvas.width = 512;
+      soilCanvas.height = 512;
+      const sCtx = soilCanvas.getContext('2d');
+      sCtx.fillStyle = '#8C4E32';
+      sCtx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 16000; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const r = Math.random() * 2.4 + 0.5;
+        const tones = ['#733C24', '#9E5A3B', '#B06A49', '#61321E', '#C27E5B'];
+        sCtx.fillStyle = tones[Math.floor(Math.random() * tones.length)];
+        sCtx.fillRect(x, y, r, r);
+      }
+      const soilTex = new THREE.CanvasTexture(soilCanvas);
+      soilTex.wrapS = soilTex.wrapT = THREE.RepeatWrapping;
+      soilTex.repeat.set(14, 14);
+      soilTex.colorSpace = THREE.SRGBColorSpace;
+
+      // B. Warm Teak / Cedar Horizontal Wood-Grain Cladding (Matches Left Wall & Parapet)
+      const woodCanvas = document.createElement('canvas');
+      woodCanvas.width = 512;
+      woodCanvas.height = 512;
+      const wCtx = woodCanvas.getContext('2d');
+      const planks = 8;
+      const plankH = 512 / planks;
+      for (let p = 0; p < planks; p++) {
+        const y0 = p * plankH;
+        const baseColors = ['#9A522C', '#A95C33', '#8B4623', '#B4673B'];
+        wCtx.fillStyle = baseColors[p % baseColors.length];
+        wCtx.fillRect(0, y0, 512, plankH);
+
+        // Wood grain streaks
+        for (let g = 0; g < 45; g++) {
+          wCtx.strokeStyle = g % 2 === 0 ? 'rgba(58, 25, 10, 0.24)' : 'rgba(225, 150, 95, 0.16)';
+          wCtx.lineWidth = Math.random() * 2 + 0.6;
+          wCtx.beginPath();
+          const gy = y0 + Math.random() * plankH;
+          wCtx.moveTo(0, gy);
+          wCtx.bezierCurveTo(170, gy + (Math.random() - 0.5) * 6, 340, gy + (Math.random() - 0.5) * 6, 512, gy);
+          wCtx.stroke();
+        }
+        // Horizontal plank groove
+        wCtx.fillStyle = 'rgba(35, 14, 5, 0.55)';
+        wCtx.fillRect(0, y0 + plankH - 2, 512, 2);
+      }
+      const woodTex = new THREE.CanvasTexture(woodCanvas);
+      woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping;
+      woodTex.colorSpace = THREE.SRGBColorSpace;
+
+      // C. Compound Wall Horizontal Cream Slatted Plaster Texture
+      const compCanvas = document.createElement('canvas');
+      compCanvas.width = 256;
+      compCanvas.height = 256;
+      const cCtx = compCanvas.getContext('2d');
+      cCtx.fillStyle = '#E4D2A4';
+      cCtx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 28) {
+        cCtx.fillStyle = 'rgba(130, 105, 65, 0.35)';
+        cCtx.fillRect(0, y, 256, 3);
+        cCtx.fillStyle = 'rgba(255, 248, 228, 0.45)';
+        cCtx.fillRect(0, y + 3, 256, 2);
+      }
+      const compoundTex = new THREE.CanvasTexture(compCanvas);
+      compoundTex.wrapS = compoundTex.wrapT = THREE.RepeatWrapping;
+      compoundTex.repeat.set(6, 1);
+      compoundTex.colorSpace = THREE.SRGBColorSpace;
+
+      // D. Terracotta Clay Brick Texture (For Construction Stage)
+      const brickCanvas = document.createElement('canvas');
+      brickCanvas.width = 256;
+      brickCanvas.height = 256;
+      const bCtx = brickCanvas.getContext('2d');
+      bCtx.fillStyle = '#B8AFA6'; // mortar
+      bCtx.fillRect(0, 0, 256, 256);
+      const rows = 12;
+      const cols = 4;
+      const bh = 256 / rows;
+      const bw = 256 / cols;
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * (bw * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          const shades = ['#A64B35', '#963F2B', '#B8563E', '#8C3927'];
+          bCtx.fillStyle = shades[(r + c + 4) % shades.length];
+          bCtx.fillRect(c * bw + offset + 2, r * bh + 2, bw - 4, bh - 4);
+        }
+      }
+      const brickTex = new THREE.CanvasTexture(brickCanvas);
+      brickTex.wrapS = brickTex.wrapT = THREE.RepeatWrapping;
+      brickTex.repeat.set(4, 3);
+      brickTex.colorSpace = THREE.SRGBColorSpace;
+
+      // E. Interior Vitrified Floor Tile Texture
+      const tileCanvas = document.createElement('canvas');
+      tileCanvas.width = 256;
+      tileCanvas.height = 256;
+      const tCtx = tileCanvas.getContext('2d');
+      tCtx.fillStyle = '#EAE4D7';
+      tCtx.fillRect(0, 0, 256, 256);
+      tCtx.strokeStyle = '#CFC6B4';
+      tCtx.lineWidth = 3;
+      tCtx.strokeRect(1.5, 1.5, 125, 125);
+      tCtx.strokeRect(129.5, 1.5, 125, 125);
+      tCtx.strokeRect(1.5, 129.5, 125, 125);
+      tCtx.strokeRect(129.5, 129.5, 125, 125);
+      const floorTileTex = new THREE.CanvasTexture(tileCanvas);
+      floorTileTex.wrapS = floorTileTex.wrapT = THREE.RepeatWrapping;
+      floorTileTex.repeat.set(6, 7);
+      floorTileTex.colorSpace = THREE.SRGBColorSpace;
+
+      return { soilTex, woodTex, compoundTex, brickTex, floorTileTex };
+    }
+
+    const textures = createProceduralTextures();
+
+    // Shared PBR Materials matching Reference Photograph (`image_59838a.jpg`)
+    const materials = {
+      soil: new THREE.MeshStandardMaterial({ map: textures.soilTex, roughness: 0.94, metalness: 0.02 }),
+      concrete: new THREE.MeshStandardMaterial({ color: '#B8B4AC', roughness: 0.85, metalness: 0.05 }),
+      rccDark: new THREE.MeshStandardMaterial({ color: '#8A8782', roughness: 0.88 }),
+      brick: new THREE.MeshStandardMaterial({ map: textures.brickTex, roughness: 0.86 }),
+      whitePlaster: new THREE.MeshStandardMaterial({ color: '#F3F2EE', roughness: 0.55, metalness: 0.02 }),
+      slateCharcoal: new THREE.MeshStandardMaterial({ color: '#28393E', roughness: 0.48, metalness: 0.12 }),
+      darkTrim: new THREE.MeshStandardMaterial({ color: '#2F363A', roughness: 0.45, metalness: 0.18 }),
+      woodCladding: new THREE.MeshStandardMaterial({ map: textures.woodTex, roughness: 0.42, metalness: 0.06 }),
+      terracottaAccent: new THREE.MeshStandardMaterial({ color: '#B45D49', roughness: 0.52 }),
+      stairTreadRed: new THREE.MeshStandardMaterial({ color: '#9E4234', roughness: 0.45 }),
+      mintInteriorWall: new THREE.MeshStandardMaterial({ color: '#CFE3DC', roughness: 0.6 }),
+      warmCreamWall: new THREE.MeshStandardMaterial({ color: '#F6EFE0', roughness: 0.65 }),
+      compoundSlats: new THREE.MeshStandardMaterial({ map: textures.compoundTex, roughness: 0.62 }),
+      msGrill: new THREE.MeshStandardMaterial({ color: '#2B3136', roughness: 0.35, metalness: 0.78 }),
+      chromeSteel: new THREE.MeshStandardMaterial({ color: '#D4D9DE', roughness: 0.22, metalness: 0.88 }),
+      windowGlass: new THREE.MeshPhysicalMaterial({
+        color: '#1D2C33',
+        roughness: 0.08,
+        metalness: 0.1,
+        transmission: 0.55,
+        transparent: true,
+        opacity: 0.82,
+      }),
+      floorTile: new THREE.MeshStandardMaterial({ map: textures.floorTileTex, roughness: 0.28, metalness: 0.05 }),
+      teakFurniture: new THREE.MeshStandardMaterial({ color: '#6E3B1E', roughness: 0.38, metalness: 0.05 }),
+      sofaFabric: new THREE.MeshStandardMaterial({ color: '#D6CEC0', roughness: 0.85 }),
+      accentCushion: new THREE.MeshStandardMaterial({ color: '#8C4A32', roughness: 0.8 }),
+      bedSheet: new THREE.MeshStandardMaterial({ color: '#FAF8F3', roughness: 0.78 }),
+      bedBlanket: new THREE.MeshStandardMaterial({ color: '#394D59', roughness: 0.82 }),
+      graniteCounter: new THREE.MeshStandardMaterial({ color: '#1F2428', roughness: 0.22, metalness: 0.15 }),
+      cabinetCream: new THREE.MeshStandardMaterial({ color: '#E8DFCE', roughness: 0.35 }),
+      cabinetWalnut: new THREE.MeshStandardMaterial({ color: '#59331D', roughness: 0.4 }),
+      brassGold: new THREE.MeshStandardMaterial({ color: '#D4AF37', roughness: 0.25, metalness: 0.88 }),
+      waterTankWhite: new THREE.MeshStandardMaterial({ color: '#F4F6F8', roughness: 0.35 }),
+    };
+
+    // =========================================================================
+    // 3. LIGHTING SYSTEM (NATURAL DAYLIGHT & EVENING ARCHITECTURAL)
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight('#EBF4FF', '#8A563B', 0.78);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#FFF6E5', 1.85);
+    sunLight.position.set(14, 22, 16);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 55;
+    const d = 14;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // Architectural Accent Point Lights (Portico Downlights, Interior Glow, Pooja Lamp)
+    const porticoLight1 = new THREE.PointLight('#FFBE6B', 1.4, 8, 1.6);
+    porticoLight1.position.set(1.6, 2.75, 4.4);
+    scene.add(porticoLight1);
+
+    const porticoLight2 = new THREE.PointLight('#FFBE6B', 1.2, 8, 1.6);
+    porticoLight2.position.set(3.2, 2.75, 4.4);
+    scene.add(porticoLight2);
+
+    const leftFacadeDownlight = new THREE.PointLight('#FFAE52', 1.1, 6, 1.7);
+    leftFacadeDownlight.position.set(-1.3, 2.75, 5.15);
+    scene.add(leftFacadeDownlight);
+
+    const livingRoomLight = new THREE.PointLight('#FFE2B0', 1.3, 10, 1.5);
+    livingRoomLight.position.set(-1.4, 2.6, 2.2);
+    scene.add(livingRoomLight);
+
+    const bedroom1Light = new THREE.PointLight('#FFE4BA', 1.0, 8, 1.6);
+    bedroom1Light.position.set(-1.8, 2.6, -2.5);
+    scene.add(bedroom1Light);
+
+    const bedroom2Light = new THREE.PointLight('#FFE4BA', 1.0, 8, 1.6);
+    bedroom2Light.position.set(1.8, 2.6, -2.5);
+    scene.add(bedroom2Light);
+
+    const poojaLampLight = new THREE.PointLight('#FF9D2E', 1.2, 4, 1.8);
+    poojaLampLight.position.set(0.3, 1.5, 0.2);
+    scene.add(poojaLampLight);
+
+    let isEvening = false;
+    function setLightingMode(evening) {
+      isEvening = evening;
+      const sunIcon = document.getElementById('icon-sun');
+      const moonIcon = document.getElementById('icon-moon');
+      const label = document.getElementById('lighting-label');
+
+      if (evening) {
+        scene.background = new THREE.Color('#0B152B');
+        scene.fog.color.set('#0B152B');
+        hemiLight.color.set('#3A5385');
+        hemiLight.groundColor.set('#2B1B12');
+        hemiLight.intensity = 0.42;
+        sunLight.color.set('#7393D6');
+        sunLight.intensity = 0.45;
+        porticoLight1.intensity = 3.2;
+        porticoLight2.intensity = 3.0;
+        leftFacadeDownlight.intensity = 2.8;
+        livingRoomLight.intensity = 2.6;
+        bedroom1Light.intensity = 2.1;
+        bedroom2Light.intensity = 2.1;
+        poojaLampLight.intensity = 2.2;
+        renderer.toneMappingExposure = 1.18;
+        sunIcon.classList.add('hidden');
+        moonIcon.classList.remove('hidden');
+        label.textContent = 'Evening';
+      } else {
+        scene.background = new THREE.Color('#C8DCF0');
+        scene.fog.color.set('#C8DCF0');
+        hemiLight.color.set('#EBF4FF');
+        hemiLight.groundColor.set('#8A563B');
+        hemiLight.intensity = 0.78;
+        sunLight.color.set('#FFF6E5');
+        sunLight.intensity = 1.85;
+        porticoLight1.intensity = 1.2;
+        porticoLight2.intensity = 1.1;
+        leftFacadeDownlight.intensity = 0.9;
+        livingRoomLight.intensity = 1.1;
+        bedroom1Light.intensity = 0.9;
+        bedroom2Light.intensity = 0.9;
+        poojaLampLight.intensity = 1.2;
+        renderer.toneMappingExposure = 1.08;
+        sunIcon.classList.remove('hidden');
+        moonIcon.classList.add('hidden');
+        label.textContent = 'Daylight';
+      }
+    }
+
+    // =========================================================================
+    // 4. ARCHITECTURAL 3D GEOMETRY BUILDER (MATCHING SUPPLIED PHOTOGRAPH)
+    // =========================================================================
+    // Coordinate System (1 unit = 1 meter):
+    // Plot area: 1,495 sq.ft (~138.9 sqm -> ~10.6m wide x 13.1m deep)
+    // Built-up area: 1,150 sq.ft (~106.8 sqm -> ~8.4m wide x 11.4m deep + portico)
+    // Front faces +Z (z = +5.0), Rear faces -Z (z = -5.4), Left is -X, Right is +X
+
+    const stageGroups = {
+      site: new THREE.Group(),        // Stage 1: Empty reddish-brown sandy plot & stakes
+      foundation: new THREE.Group(),  // Stage 2: Excavation, footings, plinth & CRI borewell
+      structure: new THREE.Group(),   // Stage 3: RCC columns, brick walls, partitions & roof slab
+      facadeDetails: new THREE.Group(),// Stage 4: Staircase, X-lattice tower, parapet fins, windows, tank
+      finishes: new THREE.Group(),    // Stage 5: Wood cladding, charcoal portico beam, plaster finishes
+      compound: new THREE.Group(),    // Stage 6: 4-side slatted compound wall, MS front gate & ramp
+      interior: new THREE.Group(),    // Complete furnished interior (lazy-initialized)
+    };
+
+    Object.values(stageGroups).forEach((g) => scene.add(g));
+
+    // Helper for creating shadow-casting meshes cleanly
+    function makeMesh(geom, mat, pos = [0, 0, 0], rot = [0, 0, 0], cast = true, receive = true) {
+      const m = new THREE.Mesh(geom, mat);
+      m.position.set(...pos);
+      m.rotation.set(...rot);
+      m.castShadow = cast;
+      m.receiveShadow = receive;
+      return m;
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 1: EMPTY REDDISH-BROWN SANDY PLOT & ENVIRONMENT
+    // -------------------------------------------------------------------------
+    function buildStage1Site() {
+      // Main ground plane (surrounding terrain + plot)
+      const ground = makeMesh(new THREE.PlaneGeometry(90, 90), materials.soil, [0, 0, 0], [-Math.PI / 2, 0, 0], false, true);
+      stageGroups.site.add(ground);
+
+      // Slightly raised natural reddish-brown sandy plot pad (10.6m x 13.4m = ~1,495 sq.ft.)
+      const plotPad = makeMesh(new THREE.BoxGeometry(10.6, 0.08, 13.4), materials.soil, [0, 0.04, 0.2], [0, 0, 0], false, true);
+      stageGroups.site.add(plotPad);
+
+      // Front street / approach apron outside compound gate
+      const roadApron = makeMesh(new THREE.BoxGeometry(18, 0.06, 4.2), materials.concrete, [0, 0.03, 9.0], [0, 0, 0], false, true);
+      stageGroups.site.add(roadApron);
+
+      // Scattered natural laterite pebbles & gravel clusters around plot perimeter
+      const pebbleGeom = new THREE.DodecahedronGeometry(0.08, 0);
+      const pebbleInst = new THREE.InstancedMesh(pebbleGeom, materials.rccDark, 140);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < 140; i++) {
+        const angle = (i / 140) * Math.PI * 2;
+        const rad = 5.6 + Math.random() * 6.5;
+        dummy.position.set(Math.cos(angle) * rad, 0.04, Math.sin(angle) * rad);
+        dummy.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        const s = 0.5 + Math.random() * 1.3;
+        dummy.scale.set(s, s * 0.6, s);
+        dummy.updateMatrix();
+        pebbleInst.setMatrixAt(i, dummy.matrix);
+      }
+      stageGroups.site.add(pebbleInst);
+
+      // Plot boundary survey stakes (visible during initial empty land stage)
+      const stakePositions = [
+        [-5.2, 0.35, -6.4],
+        [5.2, 0.35, -6.4],
+        [-5.2, 0.35, 6.8],
+        [5.2, 0.35, 6.8],
+      ];
+      stakePositions.forEach((p) => {
+        const stake = makeMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.7, 8), materials.woodCladding, p);
+        stageGroups.site.add(stake);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 2: EXCAVATION, CONCRETE FOUNDATION, PLINTH & CRI SUBMERSIBLE BORE
+    // -------------------------------------------------------------------------
+    function buildStage2Foundation() {
+      // Concrete foundation footing bed
+      const footing = makeMesh(new THREE.BoxGeometry(8.6, 0.25, 10.6), materials.rccDark, [-0.15, 0.12, -0.2]);
+      stageGroups.foundation.add(footing);
+
+      // Raised Plinth Beam & Vitrified Floor Slab (y = 0.25 to 0.50)
+      const plinth = makeMesh(new THREE.BoxGeometry(8.3, 0.26, 10.3), materials.concrete, [-0.15, 0.36, -0.2]);
+      stageGroups.foundation.add(plinth);
+
+      // Vitrified Interior Floor Surface (y = 0.50)
+      const interiorFloor = makeMesh(new THREE.BoxGeometry(7.9, 0.02, 9.9), materials.floorTile, [-0.15, 0.495, -0.2], [0, 0, 0], false, true);
+      stageGroups.foundation.add(interiorFloor);
+
+      // Front Concrete Apron & Two Circular Manhole / Sump / CRI Submersible Bore Covers (Matches Photo!)
+      const frontApron = makeMesh(new THREE.BoxGeometry(9.8, 0.14, 1.85), materials.concrete, [0, 0.11, 5.85]);
+      stageGroups.foundation.add(frontApron);
+
+      // Two circular dark inspection / CRI submersible borewell covers on the front-left apron
+      const cover1 = makeMesh(new THREE.CylinderGeometry(0.36, 0.38, 0.05, 24), materials.darkTrim, [-2.55, 0.19, 5.8]);
+      const cover2 = makeMesh(new THREE.CylinderGeometry(0.36, 0.38, 0.05, 24), materials.darkTrim, [-0.95, 0.19, 5.8]);
+      stageGroups.foundation.add(cover1, cover2);
+
+      // Sloped Concrete Car Parking Driveway Ramp (Right side, leading into Portico)
+      const rampGeom = new THREE.BoxGeometry(3.75, 0.22, 1.85);
+      const ramp = makeMesh(rampGeom, materials.concrete, [2.15, 0.24, 5.82], [-0.14, 0, 0]);
+      stageGroups.foundation.add(ramp);
+
+      // Two Black Granite Entrance Steps leading to Main Door / Portico inner step (Left of ramp)
+      const step1 = makeMesh(new THREE.BoxGeometry(1.15, 0.16, 0.55), materials.darkTrim, [-0.28, 0.22, 5.25]);
+      const step2 = makeMesh(new THREE.BoxGeometry(1.15, 0.32, 0.35), materials.darkTrim, [-0.28, 0.30, 4.95]);
+      stageGroups.foundation.add(step1, step2);
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 3: RCC COLUMNS, BRICK WALLS, INTERNAL PARTITIONS & ROOF SLAB
+    // -------------------------------------------------------------------------
+    // Roof group separated so Dollhouse mode can smoothly lift/hide the roof!
+    const roofCutawayGroup = new THREE.Group();
+    stageGroups.structure.add(roofCutawayGroup);
+
+    function buildStage3Structure() {
+      // 1. RCC Structural Columns (12 columns around perimeter & grid)
+      const colCoords = [
+        [-4.1, 4.8], [-0.6, 4.8], [3.85, 4.8],
+        [-4.1, 1.2], [-0.6, 1.2], [3.85, 1.2],
+        [-4.1, -2.0], [0.0, -2.0], [3.85, -2.0],
+        [-4.1, -5.2], [0.0, -5.2], [3.85, -5.2],
+      ];
+      colCoords.forEach(([cx, cz]) => {
+        const col = makeMesh(new THREE.BoxGeometry(0.28, 3.05, 0.28), materials.rccDark, [cx, 2.0, cz]);
+        stageGroups.structure.add(col);
+      });
+
+      // 2. Main Exterior & Interior Brick Walls (Height: 3.0m from plinth y=0.50 -> y=3.50)
+      // Left Exterior Wall (x = -4.1, z = -5.2 to +4.8)
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(0.24, 3.0, 10.0), materials.brick, [-4.1, 2.0, -0.2]));
+
+      // Rear Exterior Wall (z = -5.2, x = -4.1 to +3.85)
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(8.15, 3.0, 0.24), materials.brick, [-0.12, 2.0, -5.2]));
+
+      // Right Exterior Wall (x = +3.85, z = -5.2 to +1.35 — open on front-right for Car Parking Portico!)
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(0.24, 3.0, 6.6), materials.brick, [3.85, 2.0, -1.9]));
+
+      // Front Left Living Room Wall (z = +4.8, x = -4.1 to -0.6, with window opening)
+      // Bottom sill below window
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(3.5, 0.85, 0.24), materials.brick, [-2.35, 0.92, 4.8]));
+      // Top lintel above window
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(3.5, 0.65, 0.24), materials.brick, [-2.35, 3.17, 4.8]));
+      // Left & Right piers flanking front living window
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(1.35, 1.5, 0.24), materials.brick, [-3.42, 2.1, 4.8]));
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(1.15, 1.5, 0.24), materials.brick, [-1.17, 2.1, 4.8]));
+
+      // Portico Inner Wall separating Car Parking from Living Room (x = -0.6, z = 1.35 to 4.8)
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(0.24, 3.0, 3.45), materials.brick, [-0.6, 2.0, 3.07]));
+
+      // Main Entrance Wall at rear of Car Parking (z = 1.35, x = -0.6 to 3.85, with Main Door opening)
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(1.3, 3.0, 0.24), materials.mintInteriorWall, [0.05, 2.0, 1.35]));
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(1.9, 3.0, 0.24), materials.mintInteriorWall, [2.9, 2.0, 1.35]));
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(1.3, 0.85, 0.24), materials.mintInteriorWall, [1.3, 3.07, 1.35]));
+
+      // 3. Internal Room Partition Walls (1,150 sq.ft. 2BHK + Pooja + Kitchen + 2 Toilets)
+      // Living Room / Kitchen & Pooja divider (z = -1.2, x = -4.1 to 1.2, leaving central corridor opening)
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(2.6, 3.0, 0.16), materials.warmCreamWall, [-2.8, 2.0, -1.2]));
+      // Pooja Room enclosure (x = -0.4 to 1.0, z = -1.2 to 0.2)
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(0.16, 3.0, 1.4), materials.warmCreamWall, [-0.35, 2.0, -0.5]));
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(0.16, 3.0, 1.4), materials.warmCreamWall, [1.05, 2.0, -0.5]));
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(1.4, 3.0, 0.16), materials.warmCreamWall, [0.35, 2.0, -1.2]));
+
+      // Bedroom 1 (Master, rear-left) & Bedroom 2 (rear-right) central spine wall (x = 0.0, z = -5.2 to -2.2)
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(0.16, 3.0, 3.0), materials.warmCreamWall, [0.0, 2.0, -3.7]));
+      // Bedroom front walls with doorway openings (z = -2.2)
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(2.8, 3.0, 0.16), materials.warmCreamWall, [-2.7, 2.0, -2.2]));
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(2.6, 3.0, 0.16), materials.warmCreamWall, [2.55, 2.0, -2.2]));
+
+      // Two Toilets (Toilet 1 attached to Master Bedroom, Toilet 2 common/Bedroom 2)
+      // Toilet 1 partition (x = -2.4, z = -5.2 to -3.6)
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(0.15, 3.0, 1.6), materials.warmCreamWall, [-2.4, 2.0, -4.4]));
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(1.6, 3.0, 0.15), materials.warmCreamWall, [-3.2, 2.0, -3.6]));
+      // Toilet 2 partition (x = 2.2, z = -2.2 to -0.6)
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(0.15, 3.0, 1.6), materials.warmCreamWall, [2.2, 2.0, -1.4]));
+      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(1.6, 3.0, 0.15), materials.warmCreamWall, [3.0, 2.0, -0.6]));
+
+      // 4. Main RCC Roof Slab (Placed inside roofCutawayGroup for Dollhouse toggle!)
+      const mainRoofSlab = makeMesh(new THREE.BoxGeometry(8.5, 0.22, 10.4), materials.whitePlaster, [-0.1, 3.6, -0.15]);
+      roofCutawayGroup.add(mainRoofSlab);
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 4: STAIRCASE, GEOMETRIC X-LATTICE TOWER, UPPER PARAPET & WINDOWS
+    // -------------------------------------------------------------------------
+    function buildStage4FacadeDetails() {
+      // 1. Exterior Right-Side Staircase with Terracotta Red Treads (Matches Photo!)
+      const numSteps = 14;
+      const startZ = 4.55;
+      const stepDepth = 0.24;
+      const stepRise = 0.22;
+      for (let i = 0; i < numSteps; i++) {
+        const sy = 0.55 + i * stepRise;
+        const sz = startZ - i * stepDepth;
+        // Concrete stair block
+        const riser = makeMesh(new THREE.BoxGeometry(0.95, stepRise, stepDepth), materials.whitePlaster, [4.25, sy, sz]);
+        // Terracotta red tile tread
+        const tread = makeMesh(new THREE.BoxGeometry(0.97, 0.035, stepDepth + 0.03), materials.stairTreadRed, [4.25, sy + stepRise * 0.5, sz + 0.01]);
+        stageGroups.facadeDetails.add(riser, tread);
+      }
+      // Sloped white/grey stringer wall on the outer right edge of the staircase
+      const stringerShape = new THREE.Shape();
+      stringerShape.moveTo(0, 0);
+      stringerShape.lineTo(3.5, 3.2);
+      stringerShape.lineTo(3.5, 3.65);
+      stringerShape.lineTo(0, 0.45);
+      stringerShape.closePath();
+      const stringerGeom = new THREE.ExtrudeGeometry(stringerShape, { depth: 0.14, bevelEnabled: false });
+      const stringerMesh = makeMesh(stringerGeom, materials.whitePlaster, [4.72, 0.45, 4.65], [0, Math.PI / 2, 0]);
+      stageGroups.facadeDetails.add(stringerMesh);
+
+      // 2. Left Full-Height Vertical White Frame & Geometric X-Bracing Lattice Tower (Matches Photo!)
+      // Left tower is on the far-left front edge (x = -4.35 to -3.05, y = 0.45 to 5.45, z = 4.95)
+      const towerBack = makeMesh(new THREE.BoxGeometry(1.35, 5.05, 0.22), materials.whitePlaster, [-3.72, 2.95, 4.95]);
+      // White perimeter border ribs of the left tower
+      const ribLeft = makeMesh(new THREE.BoxGeometry(0.12, 5.05, 0.30), materials.whitePlaster, [-4.34, 2.95, 4.98]);
+      const ribRight = makeMesh(new THREE.BoxGeometry(0.12, 5.05, 0.30), materials.whitePlaster, [-3.10, 2.95, 4.98]);
+      const ribTop = makeMesh(new THREE.BoxGeometry(1.36, 0.14, 0.30), materials.whitePlaster, [-3.72, 5.42, 4.98]);
+      const ribBot = makeMesh(new THREE.BoxGeometry(1.36, 0.14, 0.30), materials.whitePlaster, [-3.72, 0.48, 4.98]);
+      stageGroups.facadeDetails.add(towerBack, ribLeft, ribRight, ribTop, ribBot);
+
+      // Geometric Dark Charcoal Diagonal X-Lattice Bars inside Left Tower (Matches Photo)
+      function addDiagonalBar(x1, y1, x2, y2, z = 5.08, thickness = 0.065) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
+        const bar = makeMesh(
+          new THREE.BoxGeometry(len, thickness, 0.08),
+          materials.slateCharcoal,
+          [(x1 + x2) * 0.5, (y1 + y2) * 0.5, z],
+          [0, 0, angle]
+        );
+        stageGroups.facadeDetails.add(bar);
+      }
+      // Upper diamond / X-lattice geometry matching the photo's left vertical bay
+      addDiagonalBar(-4.28, 5.35, -3.16, 3.85);
+      addDiagonalBar(-3.16, 5.35, -4.28, 3.85);
+      addDiagonalBar(-4.28, 3.85, -3.16, 2.35);
+      addDiagonalBar(-3.16, 3.85, -4.28, 2.35);
+      addDiagonalBar(-4.28, 2.35, -3.16, 0.65);
+      addDiagonalBar(-3.16, 2.35, -4.28, 0.65);
+
+      // 3. Upper Parapet Architectural Elements (Attached to roofCutawayGroup so roof-off reveals interior!)
+      // Left Upper Parapet: White outer frame + Dark Charcoal Angled Trapezoid + Wood Cladding Core
+      const upperLeftWhite = makeMesh(new THREE.BoxGeometry(3.15, 1.85, 0.25), materials.whitePlaster, [-1.52, 4.55, 4.92]);
+      const upperLeftSlate = makeMesh(new THREE.BoxGeometry(2.65, 1.45, 0.30), materials.slateCharcoal, [-1.55, 4.58, 4.96]);
+      const upperLeftWood = makeMesh(new THREE.BoxGeometry(1.75, 0.95, 0.34), materials.woodCladding, [-1.42, 4.65, 4.99]);
+      roofCutawayGroup.add(upperLeftWhite, upperLeftSlate, upperLeftWood);
+
+      // Right Upper Parapet: Sloped White Wall + Three Angled Terracotta/Reddish Decorative Fins (Matches Photo!)
+      const upperRightWhite = makeMesh(new THREE.BoxGeometry(3.85, 1.45, 0.24), materials.whitePlaster, [1.95, 4.35, 4.85]);
+      roofCutawayGroup.add(upperRightWhite);
+
+      // Three parallel diagonal terracotta accent fins sloping from upper-left to lower-right
+      for (let f = 0; f < 3; f++) {
+        const fin = makeMesh(
+          new THREE.BoxGeometry(0.14, 1.75, 0.14),
+          materials.terracottaAccent,
+          [0.55 + f * 0.26, 4.38, 4.98],
+          [0, 0, 0.56]
+        );
+        roofCutawayGroup.add(fin);
+      }
+
+      // Dark grey textured upper right parapet band & wood-cladded right pier
+      const upperRightDarkBand = makeMesh(new THREE.BoxGeometry(2.35, 0.62, 0.28), materials.darkTrim, [2.72, 4.78, 4.88]);
+      const upperRightWoodPier = makeMesh(new THREE.BoxGeometry(1.35, 0.92, 0.30), materials.woodCladding, [3.22, 4.08, 4.90]);
+      roofCutawayGroup.add(upperRightDarkBand, upperRightWoodPier);
+
+      // Rear & Side Terrace Parapet Walls
+      roofCutawayGroup.add(makeMesh(new THREE.BoxGeometry(0.2, 0.95, 10.2), materials.whitePlaster, [-4.1, 4.15, -0.2]));
+      roofCutawayGroup.add(makeMesh(new THREE.BoxGeometry(8.2, 0.95, 0.2), materials.whitePlaster, [-0.1, 4.15, -5.2]));
+      roofCutawayGroup.add(makeMesh(new THREE.BoxGeometry(0.2, 0.95, 7.2), materials.whitePlaster, [3.85, 4.15, -1.6]));
+
+      // White Overhead Water Tank on Terrace Roof (Matches Photo top-left!)
+      const tank = makeMesh(new THREE.CylinderGeometry(0.55, 0.55, 1.05, 24), materials.waterTankWhite, [-2.55, 4.35, 2.2]);
+      const tankLid = makeMesh(new THREE.CylinderGeometry(0.32, 0.35, 0.12, 20), materials.darkTrim, [-2.55, 4.92, 2.2]);
+      roofCutawayGroup.add(tank, tankLid);
+
+      // 4. Front Wooden-Framed Window with MS Horizontal Security Grill Bars
+      const winFrame = makeMesh(new THREE.BoxGeometry(1.06, 1.54, 0.28), materials.teakFurniture, [-2.25, 2.1, 4.84]);
+      const winGlass = makeMesh(new THREE.BoxGeometry(0.92, 1.38, 0.04), materials.windowGlass, [-2.25, 2.1, 4.85]);
+      const winMullion = makeMesh(new THREE.BoxGeometry(0.05, 1.38, 0.08), materials.teakFurniture, [-2.25, 2.1, 4.86]);
+      stageGroups.facadeDetails.add(winFrame, winGlass, winMullion);
+
+      // Horizontal MS Security Grill Bars inside window
+      for (let g = 0; g < 7; g++) {
+        const barY = 1.52 + g * 0.19;
+        const grillBar = makeMesh(new THREE.BoxGeometry(0.90, 0.022, 0.022), materials.msGrill, [-2.25, barY, 4.92]);
+        stageGroups.facadeDetails.add(grillBar);
+      }
+
+      // Main Entrance Teak Double-Panel Door (Inside Car Parking Portico at z = 1.35)
+      const doorFrame = makeMesh(new THREE.BoxGeometry(1.36, 2.22, 0.28), materials.teakFurniture, [1.3, 1.6, 1.35]);
+      const doorLeaf = makeMesh(new THREE.BoxGeometry(1.22, 2.12, 0.08), materials.woodCladding, [1.3, 1.58, 1.36]);
+      const doorHandle = makeMesh(new THREE.BoxGeometry(0.04, 0.24, 0.08), materials.brassGold, [1.75, 1.55, 1.42]);
+      stageGroups.facadeDetails.add(doorFrame, doorLeaf, doorHandle);
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 5: EXTERIOR FINISHES (WOOD CLADDING, SLATE-CHARCOAL PORTICO BEAM)
+    // -------------------------------------------------------------------------
+    function buildStage5Finishes() {
+      // 1. Rich Horizontal Teak/Cedar Wood-Grain Tile Cladding on Front-Left Wall (Matches Photo!)
+      // Left of window
+      stageGroups.finishes.add(makeMesh(new THREE.BoxGeometry(0.68, 2.88, 0.04), materials.woodCladding, [-3.08, 1.98, 4.94]));
+      // Right of window
+      stageGroups.finishes.add(makeMesh(new THREE.BoxGeometry(1.05, 2.88, 0.04), materials.woodCladding, [-1.22, 1.98, 4.94]));
+      // Above & Below window
+      stageGroups.finishes.add(makeMesh(new THREE.BoxGeometry(1.12, 0.84, 0.04), materials.woodCladding, [-2.25, 0.92, 4.94]));
+      stageGroups.finishes.add(makeMesh(new THREE.BoxGeometry(1.12, 0.56, 0.04), materials.woodCladding, [-2.25, 3.14, 4.94]));
+
+      // 2. Signature Dark Charcoal/Slate-Teal L-Shaped Portico Beam & Left Pier (Matches Photo!)
+      // Vertical dark slate pier between wood-cladded front wall and portico opening (x = -0.68)
+      const porticoLeftPier = makeMesh(new THREE.BoxGeometry(0.36, 3.12, 0.42), materials.slateCharcoal, [-0.68, 2.02, 4.96]);
+      // Horizontal dark slate fascia beam spanning across the entire portico & overhang (x = -0.86 to +4.25, y = 3.44)
+      const porticoTopBeam = makeMesh(new THREE.BoxGeometry(5.12, 0.38, 0.44), materials.slateCharcoal, [1.69, 3.45, 4.96]);
+      // Portico ceiling soffit slab covering the car parking bay
+      const porticoCeiling = makeMesh(new THREE.BoxGeometry(4.65, 0.20, 3.65), materials.whitePlaster, [1.65, 3.45, 3.15]);
+      stageGroups.finishes.add(porticoLeftPier, porticoTopBeam, porticoCeiling);
+
+      // Warm Recessed LED Downlight Fixtures under Portico Soffit
+      const fixture1 = makeMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16), materials.brassGold, [1.6, 3.34, 4.4]);
+      const fixture2 = makeMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16), materials.brassGold, [3.2, 3.34, 4.4]);
+      const fixture3 = makeMesh(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 16), materials.brassGold, [-1.3, 3.34, 5.05]);
+      stageGroups.finishes.add(fixture1, fixture2, fixture3);
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 6: FOUR-SIDE SLATTED COMPOUND WALL & MS GRILLED CAR PARKING GATE
+    // -------------------------------------------------------------------------
+    function buildStage6Compound() {
+      // Four-side compound wall height = 1.65m with warm cream horizontal slats & dark charcoal pillars
+      const wallH = 1.65;
+      const wallY = wallH / 2 + 0.05;
+
+      // Left Compound Wall (x = -5.2, z = -6.4 to +6.75)
+      stageGroups.compound.add(makeMesh(new THREE.BoxGeometry(0.22, wallH, 13.15), materials.compoundSlats, [-5.2, wallY, 0.17]));
+      // Right Compound Wall (x = +5.2, z = -6.4 to +6.75)
+      stageGroups.compound.add(makeMesh(new THREE.BoxGeometry(0.22, wallH, 13.15), materials.compoundSlats, [5.2, wallY, 0.17]));
+      // Rear Compound Wall (z = -6.4, x = -5.2 to +5.2)
+      stageGroups.compound.add(makeMesh(new THREE.BoxGeometry(10.6, wallH, 0.22), materials.compoundSlats, [0, wallY, -6.4]));
+      // Front-Left Compound Segment (z = +6.75, x = -5.2 to -3.2)
+      stageGroups.compound.add(makeMesh(new THREE.BoxGeometry(2.05, wallH, 0.22), materials.compoundSlats, [-4.18, wallY, 6.75]));
+      // Front-Right Compound Segment (z = +6.75, x = +4.15 to +5.2)
+      stageGroups.compound.add(makeMesh(new THREE.BoxGeometry(1.1, wallH, 0.22), materials.compoundSlats, [4.68, wallY, 6.75]));
+
+      // Dark Charcoal Compound Pillars & Coping Caps (Matches Photo!)
+      const pillarCoords = [
+        [-5.2, 6.75], [-4.35, 6.75], [-3.18, 6.75],
+        [4.12, 6.75], [5.2, 6.75],
+        [-5.2, 1.5], [-5.2, -3.5], [-5.2, -6.4],
+        [5.2, 1.5], [5.2, -3.5], [5.2, -6.4],
+        [0, -6.4],
+      ];
+      pillarCoords.forEach(([px, pz]) => {
+        const pillar = makeMesh(new THREE.BoxGeometry(0.32, wallH + 0.16, 0.32), materials.slateCharcoal, [px, wallY + 0.05, pz]);
+        stageGroups.compound.add(pillar);
+      });
+
+      // Full-Width Front MS / Chrome-Steel Grilled Portico Security Gate (Matches Photo!)
+      // Spanning the portico opening at z = 4.78, x = -0.45 to +3.82, height = 2.65m
+      const gateGroup = new THREE.Group();
+      const gateW = 4.22;
+      const gateH = 2.65;
+      const gateCenterX = 1.68;
+      const gateZ = 4.76;
+
+      // Top, middle & bottom horizontal steel rails
+      gateGroup.add(makeMesh(new THREE.BoxGeometry(gateW, 0.06, 0.05), materials.chromeSteel, [gateCenterX, 0.55 + gateH, gateZ]));
+      gateGroup.add(makeMesh(new THREE.BoxGeometry(gateW, 0.05, 0.05), materials.chromeSteel, [gateCenterX, 0.55 + gateH * 0.52, gateZ]));
+      gateGroup.add(makeMesh(new THREE.BoxGeometry(gateW, 0.06, 0.05), materials.chromeSteel, [gateCenterX, 0.56, gateZ]));
+
+      // Vertical MS grill bars across the gate
+      const numBars = 26;
+      for (let b = 0; b <= numBars; b++) {
+        const bx = gateCenterX - gateW * 0.5 + (b / numBars) * gateW;
+        const barThick = b % 6 === 0 ? 0.045 : 0.022;
+        const barMat = b % 6 === 0 ? materials.msGrill : materials.chromeSteel;
+        gateGroup.add(makeMesh(new THREE.BoxGeometry(barThick, gateH, 0.03), barMat, [bx, 0.55 + gateH * 0.5, gateZ]));
+      }
+      stageGroups.compound.add(gateGroup);
+    }
+
+    // -------------------------------------------------------------------------
+    // COMPLETE FURNISHED INTERIOR (1,150 SQ.FT. 2BHK + POOJA + KITCHEN + 2 BATHS)
+    // -------------------------------------------------------------------------
+    let interiorBuilt = false;
+    function ensureInteriorBuilt() {
+      if (interiorBuilt) return;
+      interiorBuilt = true;
+
+      const floorY = 0.50;
+
+      // 1. LIVING ROOM (Front-Left: x = -3.9 to -0.7, z = -1.0 to +4.5)
+      // Area Rug
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(2.1, 0.015, 2.7), materials.accentCushion, [-2.25, floorY + 0.01, 1.9], [0, 0, 0], false, true));
+      // L-Shaped Modern Sofa against Left Wall
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.85, 0.42, 2.4), materials.sofaFabric, [-3.45, floorY + 0.21, 2.1]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.18, 0.82, 2.4), materials.sofaFabric, [-3.80, floorY + 0.41, 2.1]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(1.65, 0.42, 0.85), materials.sofaFabric, [-3.05, floorY + 0.21, 3.25]));
+      // Throw cushions
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.15, 0.35, 0.35), materials.accentCushion, [-3.65, floorY + 0.55, 1.4], [0, 0.2, -0.2]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.15, 0.35, 0.35), materials.accentCushion, [-3.65, floorY + 0.55, 2.5], [0, -0.1, -0.2]));
+      // Teak Coffee Table
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.65, 0.36, 1.15), materials.teakFurniture, [-2.35, floorY + 0.18, 2.05]));
+      // Wall-Mounted TV Unit & Credenza on Right Living Wall (x = -0.82)
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.42, 0.48, 1.85), materials.cabinetWalnut, [-0.95, floorY + 0.24, 2.15]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.06, 0.78, 1.35), materials.darkTrim, [-0.76, floorY + 1.25, 2.15]));
+
+      // 2. POOJA ROOM (Dedicated Sacred Room: x = -0.35 to +1.05, z = -1.2 to +0.2)
+      // Carved Teak Mandir Pedestal & Shrine Canopy
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.95, 0.75, 0.55), materials.teakFurniture, [0.35, floorY + 0.375, -0.82]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.85, 0.95, 0.45), materials.woodCladding, [0.35, floorY + 1.22, -0.86]));
+      // Brass Kuthuvilakku (Traditional Lamp) & Kalasam
+      stageGroups.interior.add(makeMesh(new THREE.CylinderGeometry(0.08, 0.14, 0.42, 16), materials.brassGold, [0.12, floorY + 0.96, -0.72]));
+      stageGroups.interior.add(makeMesh(new THREE.CylinderGeometry(0.08, 0.14, 0.42, 16), materials.brassGold, [0.58, floorY + 0.96, -0.72]));
+      stageGroups.interior.add(makeMesh(new THREE.SphereGeometry(0.11, 16, 16), materials.brassGold, [0.35, floorY + 0.92, -0.80]));
+
+      // 3. MODULAR KITCHEN (Mid-Right: x = +1.15 to +3.75, z = -0.5 to +1.25)
+      // L-Shaped Lower Cabinets + Black Granite Countertop
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(2.45, 0.84, 0.62), materials.cabinetCream, [2.48, floorY + 0.42, 0.92]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(2.50, 0.05, 0.66), materials.graniteCounter, [2.48, floorY + 0.86, 0.92]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.62, 0.84, 1.45), materials.cabinetCream, [3.42, floorY + 0.42, 0.25]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.66, 0.05, 1.50), materials.graniteCounter, [3.42, floorY + 0.86, 0.25]));
+      // Upper Modular Wall Cabinets
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(2.2, 0.65, 0.36), materials.cabinetWalnut, [2.55, floorY + 2.05, 1.04]));
+      // Stainless Steel Sink & 3-Burner Gas Hob
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.55, 0.03, 0.42), materials.chromeSteel, [2.05, floorY + 0.89, 0.92]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.65, 0.05, 0.45), materials.darkTrim, [3.42, floorY + 0.90, 0.35]));
+      // Refrigerator
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.68, 1.72, 0.68), materials.chromeSteel, [1.45, floorY + 0.86, 0.85]));
+
+      // 4. MASTER BEDROOM / BEDROOM 1 (Rear-Left: x = -3.9 to -0.1, z = -5.0 to -2.3)
+      // Queen Bed Frame, Mattress, Headboard, Pillows & Blanket
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(1.75, 0.38, 2.05), materials.teakFurniture, [-1.25, floorY + 0.19, -4.02]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(1.66, 0.18, 1.96), materials.bedSheet, [-1.25, floorY + 0.46, -4.02]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(1.68, 0.19, 1.15), materials.bedBlanket, [-1.25, floorY + 0.47, -3.55]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(1.80, 1.15, 0.12), materials.teakFurniture, [-1.25, floorY + 0.58, -5.02]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.55, 0.12, 0.35), materials.bedSheet, [-1.62, floorY + 0.59, -4.75]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.55, 0.12, 0.35), materials.bedSheet, [-0.88, floorY + 0.59, -4.75]));
+      // Master Wardrobe
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(1.45, 2.1, 0.55), materials.cabinetWalnut, [-3.15, floorY + 1.05, -2.62]));
+
+      // 5. SECOND BEDROOM / BEDROOM 2 (Rear-Right: x = +0.1 to +3.75, z = -5.0 to -2.3)
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(1.65, 0.38, 2.0), materials.teakFurniture, [2.15, floorY + 0.19, -4.05]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(1.56, 0.18, 1.92), materials.bedSheet, [2.15, floorY + 0.46, -4.05]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(1.58, 0.19, 1.1), materials.accentCushion, [2.15, floorY + 0.47, -3.58]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(1.72, 1.08, 0.12), materials.teakFurniture, [2.15, floorY + 0.55, -5.02]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.52, 0.12, 0.34), materials.bedSheet, [1.80, floorY + 0.59, -4.76]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.52, 0.12, 0.34), materials.bedSheet, [2.50, floorY + 0.59, -4.76]));
+      // Bedroom 2 Wardrobe & Study Desk
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.55, 2.05, 1.35), materials.cabinetCream, [0.42, floorY + 1.02, -4.25]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.55, 0.75, 1.05), materials.teakFurniture, [3.42, floorY + 0.375, -2.95]));
+
+      // 6. BATHROOM 1 / TOILET 1 (Attached Master Bath: x = -3.95 to -2.45, z = -5.05 to -3.65)
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.45, 0.42, 0.58), materials.waterTankWhite, [-3.65, floorY + 0.21, -4.72]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.55, 0.78, 0.45), materials.cabinetWalnut, [-2.85, floorY + 0.39, -4.82]));
+      stageGroups.interior.add(makeMesh(new THREE.CylinderGeometry(0.18, 0.14, 0.12, 16), materials.waterTankWhite, [-2.85, floorY + 0.82, -4.82]));
+
+      // 7. BATHROOM 2 / TOILET 2 (Common/Bed 2 Bath: x = +2.25 to +3.75, z = -2.15 to -0.65)
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.45, 0.42, 0.58), materials.waterTankWhite, [3.45, floorY + 0.21, -1.82]));
+      stageGroups.interior.add(makeMesh(new THREE.BoxGeometry(0.55, 0.78, 0.45), materials.cabinetCream, [2.65, floorY + 0.39, -1.92]));
+      stageGroups.interior.add(makeMesh(new THREE.CylinderGeometry(0.18, 0.14, 0.12, 16), materials.waterTankWhite, [2.65, floorY + 0.82, -1.92]));
+    }
+
+    // Build all exterior stages immediately so scene is ready
+    buildStage1Site();
+    buildStage2Foundation();
+    buildStage3Structure();
+    buildStage4FacadeDetails();
+    buildStage5Finishes();
+    buildStage6Compound();
+
+    // =========================================================================
+    // 5. CINEMATIC 12-SECOND CONSTRUCTION SEQUENCE CONTROLLER
+    // =========================================================================
+    const CONSTRUCTION_DURATION = 12.5; // seconds
+    let constructionTime = 0;
+    let isPlayingConstruction = true;
+    let currentAppMode = 'construction'; // 'construction' | 'exterior' | 'interior' | 'dollhouse'
+
+    const stageDescriptions = [
+      { max: 0.18, title: 'Stage 1: Empty Reddish-Brown Residential Plot (1,495 Sq.Ft.)' },
+      { max: 0.36, title: 'Stage 2: Excavation, Concrete Plinth & Submersible CRI Bore' },
+      { max: 0.58, title: 'Stage 3: RCC Columns, Brick Masonry & Roof Slab' },
+      { max: 0.78, title: 'Stage 4: Staircase, Geometric X-Lattice Tower & Parapet' },
+      { max: 0.92, title: 'Stage 5: Teak Wood Cladding, Slate Portico & Exterior Finishes' },
+      { max: 1.01, title: 'Stage 6: Four-Side Compound Wall, MS Gate & Final Reveal' },
+    ];
+
+    function setGroupScaleY(group, t) {
+      const clamped = THREE.MathUtils.clamp(t, 0, 1);
+      group.visible = clamped > 0.001;
+      group.scale.y = Math.max(0.001, clamped);
+    }
+
+    function applyConstructionProgress(progress) {
+      const p = THREE.MathUtils.clamp(progress, 0, 1);
+
+      // Update UI bar & label
+      document.getElementById('construction-progress-fill').style.width = `${(p * 100).toFixed(1)}%`;
+      const desc = stageDescriptions.find((s) => p <= s.max) || stageDescriptions[stageDescriptions.length - 1];
+      document.getElementById('construction-stage-title').textContent = desc.title;
+
+      // Stage 1: Site always visible
+      stageGroups.site.visible = true;
+
+      // Stage 2: Foundation (0.14 -> 0.34)
+      setGroupScaleY(stageGroups.foundation, (p - 0.14) / 0.20);
+
+      // Stage 3: RCC Structure & Walls (0.32 -> 0.56)
+      setGroupScaleY(stageGroups.structure, (p - 0.32) / 0.24);
+
+      // Stage 4: Staircase, X-Lattice Tower, Windows & Parapet (0.54 -> 0.76)
+      setGroupScaleY(stageGroups.facadeDetails, (p - 0.54) / 0.22);
+
+      // Stage 5: Wood Cladding & Slate Charcoal Portico Beam (0.74 -> 0.90)
+      setGroupScaleY(stageGroups.finishes, (p - 0.74) / 0.16);
+
+      // Stage 6: 4-Side Compound Wall & MS Front Gate (0.88 -> 1.0)
+      setGroupScaleY(stageGroups.compound, (p - 0.88) / 0.12);
+
+      // Smooth cinematic camera crane sweep during construction
+      if (currentAppMode === 'construction') {
+        const angle = THREE.MathUtils.lerp(-0.68, 0.38, p);
+        const radius = THREE.MathUtils.lerp(18.5, 15.2, p);
+        const height = THREE.MathUtils.lerp(8.5, 4.4, p);
+        camera.position.set(Math.sin(angle) * radius, height, Math.cos(angle) * radius);
+        controls.target.set(0, THREE.MathUtils.lerp(0.8, 2.35, p), 0.5);
+        controls.update();
+      }
+    }
+
+    function completeConstructionImmediately() {
+      constructionTime = CONSTRUCTION_DURATION;
+      isPlayingConstruction = false;
+      applyConstructionProgress(1);
+      ensureInteriorBuilt();
+      stageGroups.interior.visible = true;
+    }
+
+    // =========================================================================
+    // 6. CAMERA PRESETS, ROOM NAVIGATION & DOLLHOUSE / FLOOR PLAN VIEWS
+    // =========================================================================
+    const cameraPresets = {
+      hero: { pos: [5.4, 3.8, 14.8], target: [0.0, 2.3, 0.8] },
+      front: { pos: [0.0, 2.9, 15.6], target: [0.0, 2.4, 0.5] },
+      portico: { pos: [2.2, 2.2, 9.6], target: [1.5, 1.9, 3.2] },
+      right: { pos: [14.5, 4.2, 3.5], target: [0.0, 2.2, 0.0] },
+      left: { pos: [-14.5, 4.2, 3.5], target: [0.0, 2.2, 0.0] },
+      rear: { pos: [-2.5, 4.4, -15.2], target: [0.0, 2.2, -0.5] },
+      dollhouse3d: { pos: [6.8, 11.8, 10.6], target: [-0.1, 0.8, -0.2] },
+      dollhouseTop: { pos: [0.01, 15.5, 0.6], target: [-0.1, 0.5, -0.2] },
+    };
+
+    const roomConfigs = {
+      living: {
+        name: 'Living Room',
+        camPos: [-1.45, 1.85, 4.15],
+        target: [-2.65, 1.35, 1.85],
+        pinPos: new THREE.Vector3(-2.3, 1.4, 2.1),
+      },
+      bedroom1: {
+        name: 'Master Bedroom (Bedroom 1)',
+        camPos: [-3.35, 1.85, -2.65],
+        target: [-1.35, 1.25, -4.15],
+        pinPos: new THREE.Vector3(-1.8, 1.4, -3.8),
+      },
+      bedroom2: {
+        name: 'Second Bedroom (Bedroom 2)',
+        camPos: [0.65, 1.85, -2.65],
+        target: [2.25, 1.25, -4.15],
+        pinPos: new THREE.Vector3(2.1, 1.4, -3.8),
+      },
+      kitchen: {
+        name: 'Modular Kitchen',
+        camPos: [1.55, 1.85, -0.15],
+        target: [2.85, 1.35, 0.85],
+        pinPos: new THREE.Vector3(2.6, 1.4, 0.5),
+      },
+      pooja: {
+        name: 'Pooja Room',
+        camPos: [0.35, 1.75, 0.65],
+        target: [0.35, 1.35, -0.85],
+        pinPos: new THREE.Vector3(0.35, 1.4, -0.6),
+      },
+      bath1: {
+        name: 'Attached Toilet 1',
+        camPos: [-2.75, 1.80, -3.85],
+        target: [-3.55, 1.25, -4.65],
+        pinPos: new THREE.Vector3(-3.2, 1.4, -4.4),
+      },
+      bath2: {
+        name: 'Common Toilet 2',
+        camPos: [2.55, 1.80, -0.95],
+        target: [3.45, 1.25, -1.75],
+        pinPos: new THREE.Vector3(3.0, 1.4, -1.4),
+      },
+      parking: {
+        name: 'Covered Car Parking & Portico',
+        camPos: [1.85, 1.95, 6.45],
+        target: [1.45, 1.65, 2.15],
+        pinPos: new THREE.Vector3(1.7, 1.4, 3.0),
+      },
+    };
+
+    // Smooth Camera Tween State
+    let camTween = null;
+    function flyCameraTo(posArr, targetArr, duration = 1.05) {
+      camTween = {
+        startPos: camera.position.clone(),
+        endPos: new THREE.Vector3(...posArr),
+        startTarget: controls.target.clone(),
+        endTarget: new THREE.Vector3(...targetArr),
+        elapsed: 0,
+        duration,
+      };
+    }
+
+    // Create 3D-Projected Room Pins for Dollhouse / Floor Plan Mode
+    const planPinsLayer = document.getElementById('plan-pins-layer');
+    const roomPinElements = {};
+    Object.entries(roomConfigs).forEach(([key, cfg]) => {
+      const btn = document.createElement('button');
+      btn.className = 'pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1 rounded-full glass-dark border border-gold/60 text-[11px] font-semibold text-ivory hover:bg-gold hover:text-midnight transition-colors shadow-lg whitespace-nowrap';
+      btn.textContent = cfg.name.split(' (')[0];
+      btn.addEventListener('click', () => {
+        setAppMode('interior');
+        selectRoom(key);
+      });
+      planPinsLayer.appendChild(btn);
+      roomPinElements[key] = btn;
+    });
+
+    function updatePlanPinsProjection() {
+      if (currentAppMode !== 'dollhouse') {
+        planPinsLayer.classList.add('hidden');
+        return;
+      }
+      planPinsLayer.classList.remove('hidden');
+      Object.entries(roomConfigs).forEach(([key, cfg]) => {
+        const projected = cfg.pinPos.clone().project(camera);
+        const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+        const el = roomPinElements[key];
+        if (projected.z < 1) {
+          el.style.display = 'block';
+          el.style.left = `${x}px`;
+          el.style.top = `${y}px`;
+        } else {
+          el.style.display = 'none';
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. FIRST-PERSON FREE WALKTHROUGH WITH WALL COLLISION DETECTION
+    // =========================================================================
+    let isFreeWalkMode = false;
+    const walkState = {
+      yaw: 0,
+      pitch: 0,
+      keys: {},
+      joyX: 0,
+      joyY: 0,
+      isDraggingLook: false,
+      lastPointerX: 0,
+      lastPointerY: 0,
+    };
+
+    // Axis-Aligned Bounding Boxes (AABB) for walls & major obstacles to prevent clipping
+    const collisionBoxes = [
+      // Outer house perimeter walls (leaving doorway gaps at portico entrance z=1.35, x=0.7..1.9)
+      { minX: -4.4, maxX: -3.85, minZ: -5.4, maxZ: 5.1 }, // Left exterior wall
+      { minX: -4.4, maxX: 4.1, minZ: -5.45, maxZ: -4.95 }, // Rear exterior wall
+      { minX: 3.6, maxX: 4.1, minZ: -5.4, maxZ: 1.5 }, // Right exterior wall
+      { minX: -4.4, maxX: -0.45, minZ: 4.55, maxZ: 5.1 }, // Front living wall
+      { minX: -0.85, maxX: -0.35, minZ: 1.2, maxZ: 5.0 }, // Portico/living divider wall
+      { minX: -0.85, maxX: 0.65, minZ: 1.15, maxZ: 1.55 }, // Entrance wall left of main door
+      { minX: 1.95, maxX: 4.05, minZ: 1.15, maxZ: 1.55 }, // Entrance wall right of main door
+      // Compound boundary limits
+      { minX: -6.0, maxX: -4.95, minZ: -7.0, maxZ: 7.0 },
+      { minX: 4.95, maxX: 6.0, minZ: -7.0, maxZ: 7.0 },
+      { minX: -6.0, maxX: 6.0, minZ: -7.0, maxZ: -6.15 },
+      // Furniture AABBs
+      { minX: -3.95, maxX: -2.95, minZ: 0.9, maxZ: 3.65 }, // Living sofa
+      { minX: -2.05, maxX: -0.45, minZ: -4.95, maxZ: -3.05 }, // Master bed
+      { minX: 1.35, maxX: 2.95, minZ: -4.95, maxZ: -3.05 }, // Bed 2
+      { minX: 1.25, maxX: 3.75, minZ: 0.55, maxZ: 1.25 }, // Kitchen counter
+    ];
+
+    function checkCollision(nx, nz) {
+      const r = 0.32;
+      for (const b of collisionBoxes) {
+        if (nx + r > b.minX && nx - r < b.maxX && nz + r > b.minZ && nz - r < b.maxZ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function enableFreeWalk(enable) {
+      isFreeWalkMode = enable;
+      const btnRooms = document.getElementById('btn-submode-rooms');
+      const btnWalk = document.getElementById('btn-submode-walk');
+      const mobileWalk = document.getElementById('mobile-walk-controls');
+      const desktopHint = document.getElementById('desktop-walk-hint');
+
+      if (enable) {
+        camTween = null;
+        controls.enabled = false;
+        // Place visitor at Main Entrance / Living threshold if currently far outside
+        if (camera.position.z > 6.5 || camera.position.y > 4.0) {
+          camera.position.set(1.3, 1.72, 2.6);
+          walkState.yaw = 0.25;
+          walkState.pitch = -0.04;
+        } else {
+          camera.position.y = 1.72;
+          const dir = new THREE.Vector3();
+          camera.getWorldDirection(dir);
+          walkState.yaw = Math.atan2(-dir.x, -dir.z);
+          walkState.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -0.8, 0.8));
+        }
+
+        btnWalk.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-gold text-midnight transition-all';
+        btnRooms.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory/85 border border-gold/30 hover:border-gold transition-all';
+        mobileWalk.classList.remove('hidden');
+        desktopHint.classList.remove('hidden');
+      } else {
+        controls.enabled = true;
+        btnRooms.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-gold text-midnight transition-all';
+        btnWalk.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory/85 border border-gold/30 hover:border-gold transition-all';
+        mobileWalk.classList.add('hidden');
+        desktopHint.classList.add('hidden');
+      }
+    }
+
+    function updateFreeWalk(dt) {
+      if (!isFreeWalkMode) return;
+
+      const speed = 3.2 * dt;
+      let forward = 0;
+      let strafe = 0;
+
+      if (walkState.keys['KeyW'] || walkState.keys['ArrowUp']) forward += 1;
+      if (walkState.keys['KeyS'] || walkState.keys['ArrowDown']) forward -= 1;
+      if (walkState.keys['KeyA'] || walkState.keys['ArrowLeft']) strafe -= 1;
+      if (walkState.keys['KeyD'] || walkState.keys['ArrowRight']) strafe += 1;
+
+      forward -= walkState.joyY;
+      strafe += walkState.joyX;
+
+      if (Math.abs(forward) > 0.01 || Math.abs(strafe) > 0.01) {
+        const sinY = Math.sin(walkState.yaw);
+        const cosY = Math.cos(walkState.yaw);
+        const dx = (-sinY * forward + cosY * strafe) * speed;
+        const dz = (-cosY * forward - sinY * strafe) * speed;
+
+        const nextX = camera.position.x + dx;
+        const nextZ = camera.position.z + dz;
+
+        if (!checkCollision(nextX, camera.position.z)) camera.position.x = nextX;
+        if (!checkCollision(camera.position.x, nextZ)) camera.position.z = nextZ;
+      }
+
+      camera.position.y = 1.72;
+      const euler = new THREE.Euler(walkState.pitch, walkState.yaw, 0, 'YXZ');
+      camera.quaternion.setFromEuler(euler);
+    }
+
+    // Pointer Look for Free Walk
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (!isFreeWalkMode) return;
+      walkState.isDraggingLook = true;
+      walkState.lastPointerX = e.clientX;
+      walkState.lastPointerY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isFreeWalkMode || !walkState.isDraggingLook) return;
+      const dx = e.clientX - walkState.lastPointerX;
+      const dy = e.clientY - walkState.lastPointerY;
+      walkState.lastPointerX = e.clientX;
+      walkState.lastPointerY = e.clientY;
+      walkState.yaw -= dx * 0.0042;
+      walkState.pitch = THREE.MathUtils.clamp(walkState.pitch - dy * 0.0038, -0.75, 0.75);
+    });
+    window.addEventListener('pointerup', () => {
+      walkState.isDraggingLook = false;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      walkState.keys[e.code] = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      walkState.keys[e.code] = false;
+    });
+
+    // Touch Joystick Logic
+    const joyBase = document.getElementById('touch-joystick-base');
+    const joyKnob = document.getElementById('touch-joystick-knob');
+    let joyTouchId = null;
+
+    joyBase.addEventListener('touchstart', (e) => {
+      e.stopPropagation();
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      handleJoystickMove(t);
+    }, { passive: false });
+
+    joyBase.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          handleJoystickMove(e.changedTouches[i]);
+        }
+      }
+    }, { passive: false });
+
+    function resetJoystick(e) {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          joyTouchId = null;
+          walkState.joyX = 0;
+          walkState.joyY = 0;
+          joyKnob.style.transform = 'translate(-50%, -50%)';
+        }
+      }
+    }
+    joyBase.addEventListener('touchend', resetJoystick);
+    joyBase.addEventListener('touchcancel', resetJoystick);
+
+    function handleJoystickMove(touch) {
+      const rect = joyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      let dx = touch.clientX - cx;
+      let dy = touch.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      walkState.joyX = dx / maxR;
+      walkState.joyY = dy / maxR;
+      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    }
+
+    // =========================================================================
+    // 8. MODE MANAGEMENT & UI INTERACTIONS
+    // =========================================================================
+    const activeRoomBanner = document.getElementById('active-room-banner');
+    const activeRoomTitle = document.getElementById('active-room-title');
+
+    function setAppMode(mode) {
+      currentAppMode = mode;
+
+      // Update Mode Buttons
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        const active = btn.dataset.mode === mode;
+        btn.classList.toggle('bg-gold', active);
+        btn.classList.toggle('text-midnight', active);
+        btn.classList.toggle('text-ivory/80', !active);
+      });
+
+      // Toggle Bottom Panels
+      document.getElementById('panel-construction').classList.toggle('hidden', mode !== 'construction');
+      document.getElementById('panel-exterior').classList.toggle('hidden', mode !== 'exterior');
+      document.getElementById('panel-interior').classList.toggle('hidden', mode !== 'interior');
+      document.getElementById('panel-dollhouse').classList.toggle('hidden', mode !== 'dollhouse');
+
+      // Reset Free Walk when leaving interior
+      if (mode !== 'interior' && isFreeWalkMode) {
+        enableFreeWalk(false);
+      }
+
+      if (mode === 'construction') {
+        activeRoomBanner.classList.add('hidden');
+        roofCutawayGroup.visible = true;
+        controls.enabled = true;
+        if (constructionTime >= CONSTRUCTION_DURATION) {
+          constructionTime = 0;
+        }
+        isPlayingConstruction = true;
+        document.getElementById('btn-play-pause').textContent = 'Pause';
+      } else {
+        // Ensure house is 100% built & interior initialized
+        completeConstructionImmediately();
+
+        if (mode === 'exterior') {
+          activeRoomBanner.classList.add('hidden');
+          roofCutawayGroup.visible = true;
+          controls.maxPolarAngle = Math.PI * 0.485;
+          flyCameraTo(cameraPresets.hero.pos, cameraPresets.hero.target);
+        } else if (mode === 'interior') {
+          roofCutawayGroup.visible = true;
+          controls.maxPolarAngle = Math.PI * 0.55;
+          selectRoom('living');
+        } else if (mode === 'dollhouse') {
+          activeRoomBanner.classList.add('hidden');
+          roofCutawayGroup.visible = false; // Roof-off cutaway!
+          controls.maxPolarAngle = Math.PI * 0.48;
+          flyCameraTo(cameraPresets.dollhouse3d.pos, cameraPresets.dollhouse3d.target);
+        }
+      }
+    }
+
+    function selectRoom(roomKey) {
+      const cfg = roomConfigs[roomKey];
+      if (!cfg) return;
+
+      ensureInteriorBuilt();
+      if (isFreeWalkMode) enableFreeWalk(false);
+
+      activeRoomTitle.textContent = cfg.name;
+      activeRoomBanner.classList.remove('hidden');
+
+      document.querySelectorAll('.room-btn').forEach((b) => {
+        const isSel = b.dataset.room === roomKey;
+        b.classList.toggle('bg-gold', isSel);
+        b.classList.toggle('text-midnight', isSel);
+        b.classList.toggle('bg-midnight/80', !isSel);
+        b.classList.toggle('text-ivory', !isSel);
+      });
+
+      flyCameraTo(cfg.camPos, cfg.target, 0.95);
+    }
+
+    // Bind Top Mode Switchers
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setAppMode(btn.dataset.mode));
+    });
+
+    // Construction Controls
+    document.getElementById('btn-play-pause').addEventListener('click', (e) => {
+      isPlayingConstruction = !isPlayingConstruction;
+      e.target.textContent = isPlayingConstruction ? 'Pause' : 'Play';
+    });
+
+    document.getElementById('btn-skip-construction').addEventListener('click', () => {
+      setAppMode('exterior');
+    });
+
+    const progressTrack = document.getElementById('construction-progress-track');
+    progressTrack.addEventListener('click', (e) => {
+      const rect = progressTrack.getBoundingClientRect();
+      const ratio = THREE.MathUtils.clamp((e.clientX - rect.left) / rect.width, 0, 1);
+      constructionTime = ratio * CONSTRUCTION_DURATION;
+      applyConstructionProgress(ratio);
+    });
+
+    // Exterior Elevation Presets
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = cameraPresets[btn.dataset.preset];
+        if (!preset) return;
+        document.querySelectorAll('.preset-btn').forEach((b) => {
+          b.className = 'preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/75 text-ivory/85 border border-gold/25 hover:border-gold shrink-0';
+        });
+        btn.className = 'preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gold text-midnight shrink-0';
+        flyCameraTo(preset.pos, preset.target);
+      });
+    });
+
+    document.getElementById('btn-replay-build').addEventListener('click', () => {
+      constructionTime = 0;
+      setAppMode('construction');
+    });
+
+    document.getElementById('btn-enter-house').addEventListener('click', () => {
+      setAppMode('interior');
+    });
+
+    // Interior Sub-mode & Room Buttons
+    document.getElementById('btn-submode-rooms').addEventListener('click', () => enableFreeWalk(false));
+    document.getElementById('btn-submode-walk').addEventListener('click', () => enableFreeWalk(true));
+    document.getElementById('btn-to-dollhouse').addEventListener('click', () => setAppMode('dollhouse'));
+    document.getElementById('btn-back-exterior').addEventListener('click', () => setAppMode('exterior'));
+
+    document.querySelectorAll('.room-btn').forEach((btn) => {
+      btn.addEventListener('click', () => selectRoom(btn.dataset.room));
+    });
+
+    // Dollhouse / Floor Plan Controls
+    document.getElementById('btn-dollhouse-3d').addEventListener('click', (e) => {
+      e.target.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-gold text-midnight transition-all';
+      document.getElementById('btn-dollhouse-top').className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory/85 border border-gold/30 hover:border-gold transition-all';
+      flyCameraTo(cameraPresets.dollhouse3d.pos, cameraPresets.dollhouse3d.target);
+    });
+
+    document.getElementById('btn-dollhouse-top').addEventListener('click', (e) => {
+      e.target.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-gold text-midnight transition-all';
+      document.getElementById('btn-dollhouse-3d').className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-midnight/80 text-ivory/85 border border-gold/30 hover:border-gold transition-all';
+      flyCameraTo(cameraPresets.dollhouseTop.pos, cameraPresets.dollhouseTop.target);
+    });
+
+    document.getElementById('btn-dollhouse-exterior').addEventListener('click', () => setAppMode('exterior'));
+
+    // Global Utilities: Lighting Toggle, Reset Camera & Enquiry Modal
+    document.getElementById('btn-lighting').addEventListener('click', () => {
+      setLightingMode(!isEvening);
+    });
+
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+      if (currentAppMode === 'dollhouse') {
+        flyCameraTo(cameraPresets.dollhouse3d.pos, cameraPresets.dollhouse3d.target);
+      } else if (currentAppMode === 'interior') {
+        selectRoom('living');
+      } else {
+        setAppMode('exterior');
+      }
+    });
+
+    const enquiryModal = document.getElementById('enquiry-modal');
+    document.getElementById('btn-enquiry').addEventListener('click', () => {
+      enquiryModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-enquiry').addEventListener('click', () => {
+      enquiryModal.classList.add('hidden');
+    });
+    enquiryModal.addEventListener('click', (e) => {
+      if (e.target === enquiryModal) enquiryModal.classList.add('hidden');
+    });
+
+    document.getElementById('enquiry-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      document.getElementById('enquiry-success').classList.remove('hidden');
+      e.target.reset();
+    });
+
+    // =========================================================================
+    // 9. ANIMATION LOOP & WINDOW RESIZE
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // 1. Update Construction Sequence
+      if (currentAppMode === 'construction' && isPlayingConstruction) {
+        constructionTime += dt;
+        const progress = constructionTime / CONSTRUCTION_DURATION;
+        if (progress >= 1) {
+          applyConstructionProgress(1);
+          setAppMode('exterior');
+        } else {
+          applyConstructionProgress(progress);
+        }
+      }
+
+      // 2. Update Smooth Camera Transitions
+      if (camTween) {
+        camTween.elapsed += dt;
+        const rawT = THREE.MathUtils.clamp(camTween.elapsed / camTween.duration, 0, 1);
+        // Cubic ease-in-out
+        const easeT = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+        camera.position.lerpVectors(camTween.startPos, camTween.endPos, easeT);
+        controls.target.lerpVectors(camTween.startTarget, camTween.endTarget, easeT);
+        if (rawT >= 1) camTween = null;
+      }
+
+      // 3. Update Free Walkthrough or Orbit Controls
+      if (isFreeWalkMode) {
+        updateFreeWalk(dt);
+      } else {
+        controls.update();
+      }
+
+      // 4. Update Floor Plan 3D Pins
+      updatePlanPinsProjection();
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Start Experience cleanly after brief asset warm-up
+    window.addEventListener('load', () => {
+      loadingBar.style.width = '100%';
+      loadingText.textContent = 'Ready — Launching RD HOMES 3D Experience';
+      setTimeout(() => {
+        loadingScreen.style.opacity = '0';
+        setTimeout(() => loadingScreen.classList.add('hidden'), 650);
+        setAppMode('construction');
+        applyConstructionProgress(0);
+        animate();
+      }, 450);
+    });
+  </script>
+</body>
+</html>

@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+
 export default function AdminMediaPage() {
-  return null;
+  redirect("/admin/gallery");
 }

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import { requireAdminApi } from "@/lib/admin/session";
 import { isSameOriginRequest } from "@/lib/admin/origin";
-import { createImageUploadSignature } from "@/lib/cloudinary/server";
+import { createMediaUploadSignature } from "@/lib/cloudinary/server";
 
 export const runtime = "nodejs";
 
@@ -17,7 +18,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
 
-    const signature = createImageUploadSignature(Math.floor(Date.now() / 1000));
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+    const parsed = z.object({ resourceType: z.enum(["image", "video"]) }).safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Choose an image or video upload" }, { status: 400 });
+    }
+
+    const signature = createMediaUploadSignature(
+      Math.floor(Date.now() / 1000),
+      parsed.data.resourceType,
+    );
     return NextResponse.json(signature, {
       headers: { "Cache-Control": "no-store" },
     });

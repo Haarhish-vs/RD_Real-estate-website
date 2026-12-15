@@ -1,6 +1,6 @@
 "use client";
 
-import { AdaptiveDpr, OrbitControls, PerformanceMonitor } from "@react-three/drei";
+import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -14,7 +14,7 @@ import { momithaPlots } from "@/features/projects/momitha-data";
 
 export type CameraPreset = "hero" | "entrance" | "north" | "topdown";
 
-interface MomithaSceneProps {
+export interface MomithaSceneProps {
   sceneReady: boolean;
   introPlaying: boolean;
   introRunId: number;
@@ -47,7 +47,7 @@ const cameraViews: Record<CameraPreset, { position: THREE.Vector3; target: THREE
   },
 };
 
-const introDuration = 10;
+const introDuration = 5.5;
 const introPositionCurve = new THREE.CatmullRomCurve3(
   [
     new THREE.Vector3(112, 246, 168),
@@ -143,7 +143,6 @@ function SceneContents({
     <>
       <fogExp2 attach="fog" args={[scenePalette.skyHorizon, 0.00185]} />
       <AtmosphericFog introPlaying={introPlaying} />
-      <AdaptiveDpr pixelated />
       <PerformanceQuality />
       <ResponsiveCameraFov />
       <MomithaEnvironment introPlaying={introPlaying} />
@@ -457,19 +456,13 @@ function CameraDirector({
     selectedPlotId,
   ]);
 
-  useFrame(() => {
-    const controls = controlsRef.current;
-    if (!controls || !sceneReady || introPlaying) return;
-    camera.lookAt(controls.target);
-  });
-
   return null;
 }
 
 function PerformanceQuality() {
   const setDpr = useThree((state) => state.setDpr);
   const updateQuality = useCallback(
-    ({ factor }: { factor: number }) => setDpr(Math.min(1.4, Math.max(0.8, factor * 1.4))),
+    ({ factor }: { factor: number }) => setDpr(Math.min(1.3, Math.max(0.75, factor * 1.3))),
     [setDpr],
   );
 

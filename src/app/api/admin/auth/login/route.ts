@@ -7,13 +7,11 @@ import {
   consumeLoginRateLimit,
   createLoginRateLimitKeys,
 } from "@/lib/admin/rate-limit";
-import { createAdminSession } from "@/lib/admin/session";
-import {
-  performDummyPasswordWork,
-  verifyAdminPassword,
-} from "@/lib/admin/password";
 import { isSameOriginRequest } from "@/lib/admin/origin";
-import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import {
+  createSupabaseAuthServerClient,
+  createSupabaseServiceClient,
+} from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
@@ -71,38 +69,49 @@ export async function POST(request: Request) {
       );
     }
 
-    const client = createSupabaseServiceClient();
-    const escapedEmail = email.replace(/[\\%_]/g, "\\$&");
-    const { data: admin, error: lookupError } = await client
+    const client = await createSupabaseAuthServerClient();
+    const { data: authData, error: signInError } = await client.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (signInError || !authData.user) {
+      return jsonResponse({ error: "Invalid email or password" }, 401);
+    }
+
+    const serviceClient = createSupabaseServiceClient();
+    const { data: admin, error: lookupError } = await serviceClient
       .from("admin_users")
-      .select("id, password_hash, is_active")
-      .ilike("email", escapedEmail)
+      .select("id, auth_user_id, email, is_active")
+      .eq("auth_user_id", authData.user.id)
+      .eq("is_active", true)
       .maybeSingle();
 
     if (lookupError) {
       console.error("Admin login account lookup failed", { code: lookupError.code });
+      await client.auth.signOut({ scope: "local" });
       return jsonResponse({ error: "Sign-in is temporarily unavailable" }, 503);
     }
 
-    const passwordMatches = admin
-      ? await verifyAdminPassword(admin.password_hash, password)
-      : await performDummyPasswordWork(password).then(() => false);
-
-    if (!admin || !admin.is_active || !passwordMatches) {
+    if (
+      !admin ||
+      admin.email.toLowerCase() !== authData.user.email?.toLowerCase()
+    ) {
+      await client.auth.signOut({ scope: "local" });
       return jsonResponse({ error: "Invalid email or password" }, 401);
     }
 
-    const { error: updateError } = await client
+    const { error: updateError } = await serviceClient
       .from("admin_users")
       .update({ last_login_at: new Date().toISOString() })
       .eq("id", admin.id);
     if (updateError) {
       console.error("Admin login timestamp update failed", { code: updateError.code });
+      await client.auth.signOut({ scope: "local" });
       return jsonResponse({ error: "Sign-in is temporarily unavailable" }, 503);
     }
 
     await clearLoginRateLimit(rateLimitKeys);
-    await createAdminSession(admin.id);
     return jsonResponse({ success: "Signed in" }, 200);
   } catch {
     console.error("Admin login could not be completed");

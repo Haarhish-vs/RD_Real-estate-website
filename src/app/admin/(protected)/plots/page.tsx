@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+
 export default function AdminPlotsPage() {
-  return null;
+  redirect("/admin/projects");
 }

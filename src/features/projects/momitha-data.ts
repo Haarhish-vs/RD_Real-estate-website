@@ -7,6 +7,11 @@ export interface PlotRecord {
   brochureArea: number;
 }
 
+export const momithaProject = {
+  name: "Momitha Avenue",
+  location: "Thiruvarur – Kumbakonam Main Road",
+} as const;
+
 // Position and proportion data are for visualization only, not survey dimensions.
 // Areas are transcribed from the supplied Momitha Avenue brochure.
 export const momithaPlots: PlotRecord[] = [

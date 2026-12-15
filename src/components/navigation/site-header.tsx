@@ -4,31 +4,42 @@ import Image from "next/image";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
+import { preloadHouseExperienceEngine } from "@/components/3d/houses/house-experience-scene";
 
 const navigation = [
-  { href: "#project", label: "The project" },
-  { href: "#services", label: "Construction" },
-  { href: "#design", label: "House design" },
-  { href: "#contact", label: "Contact" },
+  { href: "#explore", label: "Momitha Avenue" },
+  { href: "/construction/experience", label: "3D House Experience" },
 ];
 
-export function SiteHeader() {
+export function SiteHeader({
+  brandName = "RD HOMES",
+  logoUrl,
+}: {
+  brandName?: string;
+  logoUrl?: string | null;
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const warmConstructionExperience = () => {
+    void preloadHouseExperienceEngine().catch(() => undefined);
+  };
 
   return (
     <header className="site-header">
       <div className="site-header-inner">
         <Link className="brand-lockup" href="#home" aria-label="RD HOMES home">
           <span className="brand-image-frame">
-            <Image
-              src="/images/branding/rdhomelogo.jpg"
-              alt="RD HOMES"
-              width={128}
-              height={86}
-              priority
-            />
+            {logoUrl ? (
+              <img alt={brandName} height="86" src={logoUrl} width="128" />
+            ) : (
+              <Image
+                src="/images/branding/rdhomelogo.jpg"
+                alt={brandName}
+                width={128}
+                height={86}
+              />
+            )}
           </span>
-          <span className="brand-wordmark">RD HOMES</span>
+          <span className="brand-wordmark">{brandName}</span>
         </Link>
 
         <button
@@ -48,13 +59,20 @@ export function SiteHeader() {
           aria-label="Primary navigation"
         >
           {navigation.map((item) => (
-            <a key={item.href} href={item.href} onClick={() => setMenuOpen(false)}>
+            <Link
+              key={item.href}
+              href={item.href}
+              onMouseEnter={item.href === "/construction/experience" ? warmConstructionExperience : undefined}
+              onFocus={item.href === "/construction/experience" ? warmConstructionExperience : undefined}
+              onTouchStart={item.href === "/construction/experience" ? warmConstructionExperience : undefined}
+              onClick={() => setMenuOpen(false)}
+            >
               {item.label}
-            </a>
+            </Link>
           ))}
-          <a className="navigation-cta" href="#contact" onClick={() => setMenuOpen(false)}>
-            Begin a conversation
-          </a>
+          <Link className="navigation-cta" href="#explore" onClick={() => setMenuOpen(false)}>
+            Explore 25 plots
+          </Link>
         </nav>
       </div>
     </header>

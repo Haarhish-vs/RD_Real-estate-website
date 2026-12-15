@@ -9,7 +9,7 @@ public/                 Static images, videos, 3D models, textures, fonts, and i
 src/
   app/                  App Router layouts, route pages, and global route states
     (public)/           Public-facing routes (route group; does not add a URL segment)
-    admin/              Admin routes, split into login and protected route groups
+    admin/              Supabase Auth login and protected management routes
     api/                Server-side API route handlers
   components/
     ui/                 Reusable, framework-agnostic interface primitives
@@ -23,7 +23,7 @@ src/
   hooks/                Reusable React hooks
   lib/                  Integration clients and small shared utilities
     supabase/           Supabase client setup
-    admin/              Password, login rate-limit, and session utilities
+    admin/              Admin authorization, login rate-limit, and resource validation
     cloudinary/         Server-only Cloudinary setup and upload signing
     whatsapp/           WhatsApp link and integration helpers
     utils/              General-purpose utilities
@@ -42,17 +42,19 @@ supabase/
 - Route files stay in `src/app`; feature-specific implementation belongs in `src/features`.
 - Keep ordinary interface components in `src/components` and all Three.js/R3F code in `src/components/3d`.
 - Public routes use the `(public)` route group. Admin routes live under `src/app/admin`; folder separation alone does not provide authorization.
-- Protected admin pages use the `(protected)` route group and verify the server-side session on each request.
+- `/construction/experience` hosts the standalone Mohitha Avenue interactive Three.js house experience; its procedural geometry and rendering lifecycle live under `src/components/3d/houses`.
+- Protected admin pages use the `(protected)` route group and verify the Supabase Auth user and active `admin_users` profile on each request. Middleware refreshes HttpOnly Auth cookies; admin API routes independently authorize every operation.
 - Put static assets in the corresponding `public` subdirectory and reference them by their public URL.
 - Keep server-only secrets out of client code. Use `.env.local.example` as the key-name reference and provide real values only in an untracked local environment file or deployment environment.
 
 ## Backend setup
 
 - Server configuration uses `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Supabase service-role and Cloudinary API secrets are read only by server modules.
-- Apply the SQL migration in `supabase/migrations` before using admin login. It adds server-only session and login-rate-limit storage; it does not recreate or alter `admin_users`.
-- The initial admin is created only by `npm run bootstrap:admin`, after temporary `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_FULL_NAME`, and `BOOTSTRAP_ADMIN_PASSWORD` values are placed in `.env.local`. The script stores an Argon2id hash, skips existing accounts, and removes the temporary variables after success.
-- The signed Cloudinary upload endpoint requires an authenticated admin and signs only constrained image-upload parameters.
-- Admin database operations use the server-only service-role client, which bypasses RLS; every privileged route must enforce server-side admin authorization. Public access remains subject to the existing RLS policies.
+- Apply the migrations in `supabase/migrations` in timestamp order before using admin login or dashboard management. The dashboard migration links `admin_users` to Supabase Auth, limits active admin profiles to one, adds the `services` relation and required progress/notes fields, and installs admin/public RLS policies on the existing content tables.
+- Seed the single admin through Supabase Auth using `npm run bootstrap:admin` after setting `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_FULL_NAME`, and `BOOTSTRAP_ADMIN_PASSWORD` in the untracked `.env.local`. The script updates or links the matching admin profile, stores a legacy Argon2id hash for schema compatibility, and removes the temporary bootstrap values after success. Never put these credentials in frontend code or commit them.
+- Admin database operations use the server-only service-role client after the request has been verified against Supabase Auth and the active admin profile. RLS independently blocks unauthenticated writes and limits public reads to published website content.
+- The signed Cloudinary upload endpoint requires an authenticated admin and signs constrained image or video uploads in the `rd-construction` folder. Gallery records are stored in the existing `project_gallery` table; deletion removes the managed Cloudinary asset before deleting its record.
+- Homepage sections, featured projects, services, project gallery, website settings, page SEO, published house designs and construction progress are rendered from Supabase. Settings are stored as JSON values in the existing `site_settings` table; use `site.*`, `contact.*`, `social.*`, `homepage.*`, or `seo.*` keys.
 - `/api/health/supabase` checks the database using the service-role client. It returns a generic unavailable status when configuration or connectivity fails.
-- The supplied schema metadata shows `site_settings` is publicly readable by policy. Verify that it contains public values only; no policy change is included until its columns are reviewed.
-- The migration is a local SQL file and has not been applied to the hosted Supabase project. Apply it in the Supabase SQL Editor or through a trusted, authorized migration workflow before using login or rate limiting.
+- Apply `supabase/migrations/20261215160000_property_enquiries_site_visits.sql` in the Supabase SQL Editor (or through an authorized migration workflow) before using plot enquiries or site-visit booking. The health endpoint checks connectivity, not whether these lead tables exist.
+- Migrations are local SQL files and are not applied automatically to the hosted Supabase project. Apply them in the Supabase SQL Editor or through an authorized migration workflow before running the bootstrap script.
