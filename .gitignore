@@ -17,6 +17,9 @@
 # Deployment
 /vercel
 
+# Supplied reference HTML
+/public/refernces/momitha_avenue_rd_homes_3d_architectural_visualization.html
+
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts.tmp

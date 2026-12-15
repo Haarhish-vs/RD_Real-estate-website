@@ -1,0 +1,457 @@
+"use client";
+
+import { AdaptiveDpr, OrbitControls, PerformanceMonitor } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
+import * as THREE from "three";
+import { gsap } from "gsap";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { scenePalette } from "@/constants/brand";
+import { MomithaEnvironment } from "@/components/3d/land/momitha-environment";
+import { PlotParcels } from "@/components/3d/plots/plot-parcels";
+import { momithaPlots } from "@/features/projects/momitha-data";
+
+export type CameraPreset = "hero" | "entrance" | "north" | "topdown";
+
+interface MomithaSceneProps {
+  introPlaying: boolean;
+  introRunId: number;
+  skipIntroRequested: boolean;
+  selectedPlotId: number | null;
+  viewPreset: CameraPreset;
+  resetKey: number;
+  zoomStep: number;
+  interactionEnabled: boolean;
+  onSelectPlot: (plotId: number) => void;
+  onIntroComplete: () => void;
+  onReady: () => void;
+}
+
+const cameraViews: Record<CameraPreset, { position: THREE.Vector3; target: THREE.Vector3 }> = {
+  hero: {
+    position: new THREE.Vector3(38, 64, 66),
+    target: new THREE.Vector3(-0.5, 0, -3.5),
+  },
+  entrance: {
+    position: new THREE.Vector3(-17, 14.5, 58),
+    target: new THREE.Vector3(-16.5, 1, 26),
+  },
+  north: {
+    position: new THREE.Vector3(-34, 38, -68),
+    target: new THREE.Vector3(0, 0, -24),
+  },
+  topdown: {
+    position: new THREE.Vector3(-0.5, 108, 2.5),
+    target: new THREE.Vector3(-0.5, 0, -3.5),
+  },
+};
+
+const introDuration = 10;
+const introPositionCurve = new THREE.CatmullRomCurve3(
+  [
+    new THREE.Vector3(112, 246, 168),
+    new THREE.Vector3(96, 212, 146),
+    new THREE.Vector3(74, 156, 118),
+    new THREE.Vector3(52, 104, 88),
+    new THREE.Vector3(41.5, 72, 71),
+    cameraViews.hero.position.clone(),
+  ],
+  false,
+  "centripetal",
+  0.45,
+);
+const introTargetCurve = new THREE.CatmullRomCurve3(
+  [
+    new THREE.Vector3(24, 110, 32),
+    new THREE.Vector3(16, 62, 18),
+    new THREE.Vector3(5, 14, 4),
+    new THREE.Vector3(0.5, 2, -2),
+    cameraViews.hero.target.clone(),
+  ],
+  false,
+  "centripetal",
+  0.45,
+);
+
+function cinematicEase(progress: number) {
+  const easeOut = 1 - Math.pow(1 - progress, 2.4);
+  return progress * 0.35 + easeOut * 0.65;
+}
+
+export function MomithaScene(props: MomithaSceneProps) {
+  const [pageVisible, setPageVisible] = useState(true);
+  const [canvasVisible, setCanvasVisible] = useState(true);
+  const intersectionObserverRef = useRef<IntersectionObserver | null>(null);
+
+  useEffect(() => {
+    const updateVisibility = () => setPageVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => document.removeEventListener("visibilitychange", updateVisibility);
+  }, []);
+
+  useEffect(
+    () => () => intersectionObserverRef.current?.disconnect(),
+    [],
+  );
+
+  return (
+    <Canvas
+      shadows
+      dpr={[0.75, 1.3]}
+      frameloop={pageVisible && canvasVisible ? "always" : "never"}
+      camera={{ position: cameraViews.hero.position.toArray(), fov: 44, near: 0.1, far: 520 }}
+      gl={{ antialias: true, powerPreference: "high-performance" }}
+      fallback={<div className="scene-fallback">This device could not start the 3D view.</div>}
+      onCreated={({ gl }) => {
+        gl.outputColorSpace = THREE.SRGBColorSpace;
+        gl.toneMapping = THREE.ACESFilmicToneMapping;
+        gl.toneMappingExposure = 1.12;
+        if (typeof IntersectionObserver !== "undefined") {
+          const observer = new IntersectionObserver(
+            (entries) => setCanvasVisible(entries[0]?.isIntersecting ?? true),
+            { rootMargin: "120px" },
+          );
+          observer.observe(gl.domElement);
+          intersectionObserverRef.current = observer;
+        }
+        props.onReady();
+      }}
+    >
+      <SceneContents {...props} />
+    </Canvas>
+  );
+}
+
+function SceneContents({
+  introPlaying,
+  introRunId,
+  skipIntroRequested,
+  selectedPlotId,
+  viewPreset,
+  resetKey,
+  zoomStep,
+  interactionEnabled,
+  onSelectPlot,
+  onIntroComplete,
+}: MomithaSceneProps) {
+  const controlsRef = useRef<OrbitControlsImpl | null>(null);
+
+  return (
+    <>
+      <fogExp2 attach="fog" args={[scenePalette.skyHorizon, 0.00185]} />
+      <AtmosphericFog introPlaying={introPlaying} />
+      <AdaptiveDpr pixelated />
+      <PerformanceQuality />
+      <ResponsiveCameraFov />
+      <MomithaEnvironment introPlaying={introPlaying} />
+      <PlotParcels
+        plots={momithaPlots}
+        selectedPlotId={selectedPlotId}
+        interactionEnabled={interactionEnabled}
+        onSelectPlot={onSelectPlot}
+      />
+      <OrbitControls
+        ref={controlsRef}
+        makeDefault
+        enabled={!introPlaying}
+        enableDamping
+        dampingFactor={0.065}
+        rotateSpeed={0.68}
+        zoomSpeed={0.85}
+        panSpeed={0.72}
+        minDistance={22}
+        maxDistance={175}
+        minPolarAngle={0.12}
+        maxPolarAngle={Math.PI * 0.48}
+        target={cameraViews.hero.target.toArray()}
+      />
+      <CameraDirector
+        controlsRef={controlsRef}
+        introPlaying={introPlaying}
+        introRunId={introRunId}
+        skipIntroRequested={skipIntroRequested}
+        selectedPlotId={selectedPlotId}
+        viewPreset={viewPreset}
+        resetKey={resetKey}
+        zoomStep={zoomStep}
+        onIntroComplete={onIntroComplete}
+      />
+    </>
+  );
+}
+
+function AtmosphericFog({ introPlaying }: { introPlaying: boolean }) {
+  useFrame(({ camera, scene }) => {
+    const fog = scene.fog;
+    if (!(fog instanceof THREE.FogExp2)) return;
+
+    const cloudBankFactor = Math.exp(-Math.pow((camera.position.y - 156) / 45, 2));
+    fog.density = 0.00185 + (introPlaying ? cloudBankFactor * 0.0022 : 0);
+  });
+
+  return null;
+}
+
+function ResponsiveCameraFov() {
+  const { camera, size } = useThree();
+
+  useEffect(() => {
+    if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    const fov = size.width < 760 ? 68 : 44;
+    if (camera.fov === fov) return;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }, [camera, size.width]);
+
+  return null;
+}
+
+function CameraDirector({
+  controlsRef,
+  introPlaying,
+  introRunId,
+  skipIntroRequested,
+  selectedPlotId,
+  viewPreset,
+  resetKey,
+  zoomStep,
+  onIntroComplete,
+}: {
+  controlsRef: RefObject<OrbitControlsImpl | null>;
+  introPlaying: boolean;
+  introRunId: number;
+  skipIntroRequested: boolean;
+  selectedPlotId: number | null;
+  viewPreset: CameraPreset;
+  resetKey: number;
+  zoomStep: number;
+  onIntroComplete: () => void;
+}) {
+  const { camera } = useThree();
+  const previousZoomStep = useRef(zoomStep);
+  const prefersReducedMotion = useMemo(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    [],
+  );
+
+  useLayoutEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+
+    if (!introPlaying) {
+      controls.enabled = true;
+      camera.position.copy(cameraViews.hero.position);
+      controls.target.copy(cameraViews.hero.target);
+      camera.lookAt(controls.target);
+      controls.update();
+      return;
+    }
+
+    controls.enabled = false;
+    if (skipIntroRequested) {
+      const timeline = gsap.timeline({
+        onComplete: () => {
+          controls.enabled = true;
+          controls.update();
+          onIntroComplete();
+        },
+      });
+      timeline.to(
+        camera.position,
+        { ...cameraViews.hero.position, duration: 0.75, ease: "power2.inOut" },
+        0,
+      );
+      timeline.to(
+        controls.target,
+        {
+          ...cameraViews.hero.target,
+          duration: 0.75,
+          ease: "power2.inOut",
+          onUpdate: () => camera.lookAt(controls.target),
+        },
+        0,
+      );
+      return () => timeline.kill();
+    }
+
+    if (prefersReducedMotion) {
+      camera.position.copy(cameraViews.hero.position);
+      controls.target.copy(cameraViews.hero.target);
+      camera.lookAt(controls.target);
+      controls.enabled = true;
+      controls.update();
+      onIntroComplete();
+      return;
+    }
+
+    const progress = { value: 0 };
+    const timeline = gsap.to(progress, {
+      value: 1,
+      duration: introDuration,
+      ease: "none",
+      onUpdate: () => {
+        const easedProgress = cinematicEase(progress.value);
+        camera.position.copy(introPositionCurve.getPoint(easedProgress));
+        controls.target.copy(introTargetCurve.getPoint(easedProgress));
+        camera.lookAt(controls.target);
+      },
+      onComplete: () => {
+        camera.position.copy(cameraViews.hero.position);
+        controls.target.copy(cameraViews.hero.target);
+        camera.lookAt(controls.target);
+        controls.enabled = true;
+        controls.update();
+        onIntroComplete();
+      },
+    });
+    return () => {
+      timeline.kill();
+    };
+  }, [
+    camera,
+    controlsRef,
+    introPlaying,
+    introRunId,
+    onIntroComplete,
+    prefersReducedMotion,
+    skipIntroRequested,
+  ]);
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+
+    const cancelCameraMotion = () => {
+      gsap.killTweensOf(camera.position);
+      gsap.killTweensOf(controls.target);
+    };
+    controls.addEventListener("start", cancelCameraMotion);
+    return () => controls.removeEventListener("start", cancelCameraMotion);
+  }, [camera, controlsRef]);
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls || introPlaying) return;
+
+    const view = cameraViews[viewPreset];
+    const timeline = gsap.timeline();
+    timeline.to(
+      camera.position,
+      {
+        ...view.position,
+        duration: prefersReducedMotion ? 0 : 1.15,
+        ease: "power3.inOut",
+      },
+      0,
+    );
+    timeline.to(
+      controls.target,
+      {
+        ...view.target,
+        duration: prefersReducedMotion ? 0 : 1.15,
+        ease: "power3.inOut",
+        onUpdate: () => camera.lookAt(controls.target),
+        onComplete: () => controls.update(),
+      },
+      0,
+    );
+
+    return () => {
+      timeline.kill();
+    };
+  }, [camera, controlsRef, introPlaying, introRunId, prefersReducedMotion, resetKey, viewPreset]);
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls || introPlaying || zoomStep === previousZoomStep.current) return;
+
+    const zoomingIn = zoomStep > previousZoomStep.current;
+    previousZoomStep.current = zoomStep;
+    const target = controls.target.clone();
+    const offset = camera.position.clone().sub(target);
+    offset.multiplyScalar(zoomingIn ? 0.78 : 1.28);
+    offset.setLength(THREE.MathUtils.clamp(offset.length(), 22, 175));
+    const destination = target.clone().add(offset);
+    const timeline = gsap.timeline();
+    timeline.to(camera.position, {
+      x: destination.x,
+      y: destination.y,
+      z: destination.z,
+      duration: prefersReducedMotion ? 0 : 0.45,
+      ease: "power2.out",
+      onUpdate: () => camera.lookAt(controls.target),
+    });
+
+    return () => {
+      timeline.kill();
+    };
+  }, [camera, controlsRef, introPlaying, introRunId, prefersReducedMotion, zoomStep]);
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls || introPlaying || selectedPlotId === null) return;
+    const plot = momithaPlots.find((candidate) => candidate.id === selectedPlotId);
+    if (!plot) return;
+
+    const target = new THREE.Vector3(plot.x, 0.2, plot.z);
+    const offset = camera.position.clone().sub(controls.target);
+    if (offset.length() > 54) offset.setLength(54);
+    const destination = target.clone().add(offset);
+    destination.y = Math.max(destination.y, 20);
+    const timeline = gsap.timeline();
+    timeline.to(
+      camera.position,
+      {
+        x: destination.x,
+        y: destination.y,
+        z: destination.z,
+        duration: prefersReducedMotion ? 0 : 0.9,
+        ease: "power3.inOut",
+        onUpdate: () => camera.lookAt(controls.target),
+      },
+      0,
+    );
+    timeline.to(
+      controls.target,
+      {
+        x: target.x,
+        y: target.y,
+        z: target.z,
+        duration: prefersReducedMotion ? 0 : 0.9,
+        ease: "power3.inOut",
+        onUpdate: () => camera.lookAt(controls.target),
+        onComplete: () => controls.update(),
+      },
+      0,
+    );
+
+    return () => {
+      timeline.kill();
+    };
+  }, [camera, controlsRef, introPlaying, introRunId, prefersReducedMotion, selectedPlotId]);
+
+  useFrame(() => {
+    const controls = controlsRef.current;
+    if (!controls || introPlaying) return;
+    camera.lookAt(controls.target);
+  });
+
+  return null;
+}
+
+function PerformanceQuality() {
+  const setDpr = useThree((state) => state.setDpr);
+  const updateQuality = useCallback(
+    ({ factor }: { factor: number }) => setDpr(Math.min(1.4, Math.max(0.8, factor * 1.4))),
+    [setDpr],
+  );
+
+  return (
+    <PerformanceMonitor
+      onDecline={updateQuality}
+      onIncline={updateQuality}
+      onFallback={() => setDpr(0.8)}
+    />
+  );
+}
