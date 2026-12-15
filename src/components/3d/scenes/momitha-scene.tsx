@@ -15,9 +15,9 @@ import { momithaPlots } from "@/features/projects/momitha-data";
 export type CameraPreset = "hero" | "entrance" | "north" | "topdown";
 
 interface MomithaSceneProps {
+  sceneReady: boolean;
   introPlaying: boolean;
   introRunId: number;
-  skipIntroRequested: boolean;
   selectedPlotId: number | null;
   viewPreset: CameraPreset;
   resetKey: number;
@@ -73,6 +73,8 @@ const introTargetCurve = new THREE.CatmullRomCurve3(
   "centripetal",
   0.45,
 );
+const introStartPosition = introPositionCurve.getPoint(0).toArray();
+const introStartTarget = introTargetCurve.getPoint(0).toArray();
 
 function cinematicEase(progress: number) {
   const easeOut = 1 - Math.pow(1 - progress, 2.4);
@@ -100,7 +102,7 @@ export function MomithaScene(props: MomithaSceneProps) {
       shadows
       dpr={[0.75, 1.3]}
       frameloop={pageVisible && canvasVisible ? "always" : "never"}
-      camera={{ position: cameraViews.hero.position.toArray(), fov: 44, near: 0.1, far: 520 }}
+      camera={{ position: introStartPosition, fov: 44, near: 0.1, far: 520 }}
       gl={{ antialias: true, powerPreference: "high-performance" }}
       fallback={<div className="scene-fallback">This device could not start the 3D view.</div>}
       onCreated={({ gl }) => {
@@ -124,9 +126,9 @@ export function MomithaScene(props: MomithaSceneProps) {
 }
 
 function SceneContents({
+  sceneReady,
   introPlaying,
   introRunId,
-  skipIntroRequested,
   selectedPlotId,
   viewPreset,
   resetKey,
@@ -164,13 +166,13 @@ function SceneContents({
         maxDistance={175}
         minPolarAngle={0.12}
         maxPolarAngle={Math.PI * 0.48}
-        target={cameraViews.hero.target.toArray()}
+        target={introStartTarget}
       />
       <CameraDirector
         controlsRef={controlsRef}
+        sceneReady={sceneReady}
         introPlaying={introPlaying}
         introRunId={introRunId}
-        skipIntroRequested={skipIntroRequested}
         selectedPlotId={selectedPlotId}
         viewPreset={viewPreset}
         resetKey={resetKey}
@@ -209,9 +211,9 @@ function ResponsiveCameraFov() {
 
 function CameraDirector({
   controlsRef,
+  sceneReady,
   introPlaying,
   introRunId,
-  skipIntroRequested,
   selectedPlotId,
   viewPreset,
   resetKey,
@@ -219,9 +221,9 @@ function CameraDirector({
   onIntroComplete,
 }: {
   controlsRef: RefObject<OrbitControlsImpl | null>;
+  sceneReady: boolean;
   introPlaying: boolean;
   introRunId: number;
-  skipIntroRequested: boolean;
   selectedPlotId: number | null;
   viewPreset: CameraPreset;
   resetKey: number;
@@ -230,12 +232,14 @@ function CameraDirector({
 }) {
   const { camera } = useThree();
   const previousZoomStep = useRef(zoomStep);
+  const hasPlayedIntro = useRef(false);
   const prefersReducedMotion = useMemo(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     [],
   );
 
   useLayoutEffect(() => {
+    if (!sceneReady) return;
     const controls = controlsRef.current;
     if (!controls) return;
 
@@ -249,32 +253,6 @@ function CameraDirector({
     }
 
     controls.enabled = false;
-    if (skipIntroRequested) {
-      const timeline = gsap.timeline({
-        onComplete: () => {
-          controls.enabled = true;
-          controls.update();
-          onIntroComplete();
-        },
-      });
-      timeline.to(
-        camera.position,
-        { ...cameraViews.hero.position, duration: 0.75, ease: "power2.inOut" },
-        0,
-      );
-      timeline.to(
-        controls.target,
-        {
-          ...cameraViews.hero.target,
-          duration: 0.75,
-          ease: "power2.inOut",
-          onUpdate: () => camera.lookAt(controls.target),
-        },
-        0,
-      );
-      return () => timeline.kill();
-    }
-
     if (prefersReducedMotion) {
       camera.position.copy(cameraViews.hero.position);
       controls.target.copy(cameraViews.hero.target);
@@ -286,16 +264,9 @@ function CameraDirector({
     }
 
     const progress = { value: 0 };
-    const timeline = gsap.to(progress, {
-      value: 1,
-      duration: introDuration,
-      ease: "none",
-      onUpdate: () => {
-        const easedProgress = cinematicEase(progress.value);
-        camera.position.copy(introPositionCurve.getPoint(easedProgress));
-        controls.target.copy(introTargetCurve.getPoint(easedProgress));
-        camera.lookAt(controls.target);
-      },
+    const isReplay = hasPlayedIntro.current;
+    hasPlayedIntro.current = true;
+    const timeline = gsap.timeline({
       onComplete: () => {
         camera.position.copy(cameraViews.hero.position);
         controls.target.copy(cameraViews.hero.target);
@@ -305,17 +276,47 @@ function CameraDirector({
         onIntroComplete();
       },
     });
+
+    if (isReplay) {
+      timeline.to(
+        camera.position,
+        { ...introPositionCurve.getPoint(0), duration: 1.4, ease: "power2.in" },
+        0,
+      );
+      timeline.to(
+        controls.target,
+        {
+          ...introTargetCurve.getPoint(0),
+          duration: 1.4,
+          ease: "power2.in",
+          onUpdate: () => camera.lookAt(controls.target),
+        },
+        0,
+      );
+    }
+
+    timeline.to(progress, {
+      value: 1,
+      duration: introDuration,
+      ease: "none",
+      onUpdate: () => {
+        const easedProgress = cinematicEase(progress.value);
+        camera.position.copy(introPositionCurve.getPoint(easedProgress));
+        controls.target.copy(introTargetCurve.getPoint(easedProgress));
+        camera.lookAt(controls.target);
+      },
+    }, isReplay ? 1.4 : 0);
     return () => {
       timeline.kill();
     };
   }, [
     camera,
     controlsRef,
+    sceneReady,
     introPlaying,
     introRunId,
     onIntroComplete,
     prefersReducedMotion,
-    skipIntroRequested,
   ]);
 
   useEffect(() => {
@@ -332,7 +333,7 @@ function CameraDirector({
 
   useEffect(() => {
     const controls = controlsRef.current;
-    if (!controls || introPlaying) return;
+    if (!controls || !sceneReady || introPlaying) return;
 
     const view = cameraViews[viewPreset];
     const timeline = gsap.timeline();
@@ -360,11 +361,20 @@ function CameraDirector({
     return () => {
       timeline.kill();
     };
-  }, [camera, controlsRef, introPlaying, introRunId, prefersReducedMotion, resetKey, viewPreset]);
+  }, [
+    camera,
+    controlsRef,
+    sceneReady,
+    introPlaying,
+    introRunId,
+    prefersReducedMotion,
+    resetKey,
+    viewPreset,
+  ]);
 
   useEffect(() => {
     const controls = controlsRef.current;
-    if (!controls || introPlaying || zoomStep === previousZoomStep.current) return;
+    if (!controls || !sceneReady || introPlaying || zoomStep === previousZoomStep.current) return;
 
     const zoomingIn = zoomStep > previousZoomStep.current;
     previousZoomStep.current = zoomStep;
@@ -386,11 +396,19 @@ function CameraDirector({
     return () => {
       timeline.kill();
     };
-  }, [camera, controlsRef, introPlaying, introRunId, prefersReducedMotion, zoomStep]);
+  }, [
+    camera,
+    controlsRef,
+    sceneReady,
+    introPlaying,
+    introRunId,
+    prefersReducedMotion,
+    zoomStep,
+  ]);
 
   useEffect(() => {
     const controls = controlsRef.current;
-    if (!controls || introPlaying || selectedPlotId === null) return;
+    if (!controls || !sceneReady || introPlaying || selectedPlotId === null) return;
     const plot = momithaPlots.find((candidate) => candidate.id === selectedPlotId);
     if (!plot) return;
 
@@ -429,11 +447,19 @@ function CameraDirector({
     return () => {
       timeline.kill();
     };
-  }, [camera, controlsRef, introPlaying, introRunId, prefersReducedMotion, selectedPlotId]);
+  }, [
+    camera,
+    controlsRef,
+    sceneReady,
+    introPlaying,
+    introRunId,
+    prefersReducedMotion,
+    selectedPlotId,
+  ]);
 
   useFrame(() => {
     const controls = controlsRef.current;
-    if (!controls || introPlaying) return;
+    if (!controls || !sceneReady || introPlaying) return;
     camera.lookAt(controls.target);
   });
 

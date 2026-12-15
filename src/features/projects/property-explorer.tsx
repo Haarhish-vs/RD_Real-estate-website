@@ -15,7 +15,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { CameraPreset } from "@/components/3d/scenes/momitha-scene";
 import { momithaPlots } from "@/features/projects/momitha-data";
 
@@ -24,19 +24,10 @@ const MomithaScene = dynamic(
   { ssr: false },
 );
 
-const phases = [
-  { at: 20, label: "High-altitude sky" },
-  { at: 50, label: "Descending through clouds" },
-  { at: 80, label: "Momitha Avenue reveal" },
-  { at: 100, label: "Aerial hero view" },
-];
-
 export function PropertyExplorer() {
   const [selectedPlotId, setSelectedPlotId] = useState<number | null>(null);
   const [introPlaying, setIntroPlaying] = useState(false);
-  const [introRunId, setIntroRunId] = useState(0);
-  const [skipIntroRequested, setSkipIntroRequested] = useState(false);
-  const [introProgress, setIntroProgress] = useState(0);
+  const [introRunId, setIntroRunId] = useState(1);
   const [viewPreset, setViewPreset] = useState<CameraPreset>("hero");
   const [resetKey, setResetKey] = useState(0);
   const [zoomStep, setZoomStep] = useState(0);
@@ -48,7 +39,12 @@ export function PropertyExplorer() {
     [selectedPlotId],
   );
   const isCinematic = webglAvailable && (!sceneReady || introPlaying);
-  const currentPhase = phases.find((phase) => introProgress <= phase.at)?.label ?? phases[3].label;
+
+  useLayoutEffect(() => {
+    const className = "rd-cinematic-opening";
+    document.body.classList.toggle(className, isCinematic);
+    return () => document.body.classList.remove(className);
+  }, [isCinematic]);
 
   useEffect(() => {
     const canvas = document.createElement("canvas");
@@ -57,35 +53,7 @@ export function PropertyExplorer() {
     context?.getExtension("WEBGL_lose_context")?.loseContext();
   }, []);
 
-  useEffect(() => {
-    if (!sceneReady) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setIntroPlaying(false);
-      setIntroRunId(0);
-      return;
-    }
-
-    setIntroRunId(1);
-    setIntroPlaying(true);
-  }, [sceneReady]);
-
-  useEffect(() => {
-    if (!introPlaying) {
-      setIntroProgress(0);
-      return;
-    }
-
-    const startedAt = performance.now();
-    const timer = window.setInterval(() => {
-      setIntroProgress(Math.min(((performance.now() - startedAt) / 10_000) * 100, 100));
-    }, 100);
-
-    return () => window.clearInterval(timer);
-  }, [introPlaying, introRunId]);
-
   const completeIntro = useCallback(() => {
-    setIntroProgress(100);
-    setSkipIntroRequested(false);
     setIntroPlaying(false);
   }, []);
 
@@ -102,8 +70,6 @@ export function PropertyExplorer() {
   const handleReplay = () => {
     setSelectedPlotId(null);
     setViewPreset("hero");
-    setIntroProgress(0);
-    setSkipIntroRequested(false);
     setIntroRunId((runId) => runId + 1);
     setIntroPlaying(true);
   };
@@ -126,9 +92,9 @@ export function PropertyExplorer() {
         <div className="scene-viewport" aria-label="Interactive Momitha Avenue 3D plot layout">
           {webglAvailable ? (
             <MomithaScene
+              sceneReady={sceneReady}
               introPlaying={introPlaying}
               introRunId={introRunId}
-              skipIntroRequested={skipIntroRequested}
               selectedPlotId={selectedPlotId}
               viewPreset={viewPreset}
               resetKey={resetKey}
@@ -136,43 +102,18 @@ export function PropertyExplorer() {
               interactionEnabled={sceneReady && !introPlaying}
               onSelectPlot={setSelectedPlotId}
               onIntroComplete={completeIntro}
-              onReady={() => setSceneReady(true)}
+              onReady={() => {
+                setSceneReady(true);
+                setIntroPlaying(true);
+              }}
             />
           ) : (
             <SceneFallback />
           )}
 
           {!sceneReady && webglAvailable && (
-            <div className="scene-loading" role="status" aria-live="polite">
+            <div className="scene-loading" role="status" aria-label="Loading 3D landscape">
               <LoaderCircle className="loading-spinner" size={24} aria-hidden="true" />
-              <span>Loading the landscape</span>
-              <span className="loading-track">
-                <span className="loading-progress" />
-              </span>
-            </div>
-          )}
-
-          <div
-            className={introPlaying ? "scene-vignette is-active" : "scene-vignette"}
-            aria-hidden="true"
-          />
-
-          {introPlaying && (
-            <div className="intro-hud">
-              <div>
-                <span className="eyebrow">A cinematic arrival</span>
-                <p aria-live="polite">{currentPhase}</p>
-                <span className="intro-progress-track">
-                  <span style={{ width: `${introProgress}%` }} />
-                </span>
-              </div>
-              <button
-                className="button button-glass button-small"
-                onClick={() => setSkipIntroRequested(true)}
-                disabled={skipIntroRequested}
-              >
-                Skip intro <ArrowUp size={14} aria-hidden="true" />
-              </button>
             </div>
           )}
 
@@ -254,10 +195,12 @@ export function PropertyExplorer() {
             </div>
           )}
 
-          <div className="scene-caption">
-            <span className="scene-caption-dot" />
-            <span>Drag to orbit · Scroll or pinch to zoom · Select a plot</span>
-          </div>
+          {sceneReady && !introPlaying && (
+            <div className="scene-caption">
+              <span className="scene-caption-dot" />
+              <span>Drag to orbit · Scroll or pinch to zoom · Select a plot</span>
+            </div>
+          )}
         </div>
       </div>
 
