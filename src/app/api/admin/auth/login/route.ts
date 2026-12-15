@@ -111,10 +111,12 @@ export async function POST(request: Request) {
       return jsonResponse({ error: "Sign-in is temporarily unavailable" }, 503);
     }
 
-    await clearLoginRateLimit(rateLimitKeys);
+    await clearLoginRateLimit(rateLimitKeys, rateLimit.fallbackToSupabaseAuth);
     return jsonResponse({ success: "Signed in" }, 200);
-  } catch {
-    console.error("Admin login could not be completed");
+  } catch (error) {
+    console.error("Admin login could not be completed", {
+      reason: error instanceof Error ? error.message : "Unknown server error",
+    });
     return jsonResponse({ error: "Sign-in is temporarily unavailable" }, 503);
   }
 }

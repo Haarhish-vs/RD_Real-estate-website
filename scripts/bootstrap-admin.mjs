@@ -74,14 +74,17 @@ if (password.length < 16 || password.length > 256) {
 
 const { data: profiles, error: profilesError } = await supabase
   .from("admin_users")
-  .select("id")
+  .select("id, auth_user_id")
   .limit(2);
 
 if (profilesError) {
   throw new Error("Could not safely verify the existing admin profiles");
 }
-if (!adminRows[0] && profiles.length > 0) {
-  throw new Error("An admin profile already exists; refusing to create another admin");
+if (!adminRows[0] && profiles.length > 1) {
+  throw new Error("Multiple admin profiles exist; refusing to choose one automatically");
+}
+if (!adminRows[0] && profiles[0]?.auth_user_id) {
+  throw new Error("The existing admin profile is linked to another Auth account");
 }
 
 const { data: userPage, error: usersError } = await supabase.auth.admin.listUsers({
@@ -130,7 +133,7 @@ const passwordHash = await argon2.hash(password, {
   timeCost: 2,
   parallelism: 1,
 });
-const profile = adminRows[0];
+const profile = adminRows[0] ?? profiles[0];
 const profileResult = profile
   ? await supabase
       .from("admin_users")

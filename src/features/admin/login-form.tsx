@@ -70,7 +70,7 @@ export default function AdminLoginForm() {
         <form className="flex flex-col justify-center gap-5 p-7 sm:p-12" onSubmit={handleSubmit}>
           <div className="mb-2">
             <p className="text-xs uppercase tracking-[0.18em] text-[#9b7a42]">Administrator access</p>
-            <h2 className="mt-2 font-serif text-3xl">Sign in</h2>
+            <h2 className="mt-2 font-serif text-3xl text-[#232721]">Sign in</h2>
           </div>
           <label className="block text-sm font-medium text-[#464942]">
             Email
