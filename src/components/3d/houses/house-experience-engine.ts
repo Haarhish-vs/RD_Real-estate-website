@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { createSkyEnvironment } from "@/components/3d/shared/environment-lighting";
 
 import type {
   HouseCameraPreset,
@@ -196,9 +197,13 @@ function createProceduralTextures() {
       brickContext.fillRect(column * brickWidth + offset + 2, row * brickHeight + 2, brickWidth - 4, brickHeight - 4);
     }
   }
+  // Fired-clay speckle so neighbouring bricks do not read as flat blocks.
+  for (let index = 0; index < 5200; index++) {
+    brickContext.fillStyle = Math.random() > 0.5 ? "rgba(52,18,8,.2)" : "rgba(255,220,196,.14)";
+    brickContext.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
   const brick = new THREE.CanvasTexture(brickCanvas);
   brick.wrapS = brick.wrapT = THREE.RepeatWrapping;
-  brick.repeat.set(4, 3);
   brick.colorSpace = THREE.SRGBColorSpace;
 
   const tileCanvas = document.createElement("canvas");
@@ -215,7 +220,46 @@ function createProceduralTextures() {
   floorTile.repeat.set(6, 7);
   floorTile.colorSpace = THREE.SRGBColorSpace;
 
-  return { soil, wood, compound, brick, floorTile };
+  const createGrain = (contrast: number) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not create the surface grain texture.");
+    context.fillStyle = "#FFFFFF";
+    context.fillRect(0, 0, 256, 256);
+    for (let index = 0; index < 9000; index++) {
+      const shade = Math.round(255 - Math.random() * contrast);
+      context.fillStyle = `rgb(${shade},${shade},${shade})`;
+      const size = Math.random() * 2.6 + 0.6;
+      context.fillRect(Math.random() * 256, Math.random() * 256, size, size);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  };
+  const concreteGrain = createGrain(46);
+  const plasterGrain = createGrain(22);
+  [soil, wood, brick, floorTile, compound].forEach((texture) => {
+    texture.anisotropy = 8;
+  });
+
+  return { soil, wood, compound, brick, floorTile, concreteGrain, plasterGrain };
+}
+
+/** Sizes box UVs by the face dimensions so masonry keeps a real-world scale. */
+function tileBoxUvs(geometry: THREE.BoxGeometry) {
+  const { width, height, depth } = geometry.parameters;
+  const faces = [
+    [depth, height], [depth, height], [width, depth],
+    [width, depth], [width, height], [width, height],
+  ];
+  const uv = geometry.attributes.uv;
+  faces.forEach(([faceWidth, faceHeight], face) => {
+    for (let vertex = face * 4; vertex < face * 4 + 4; vertex++) {
+      uv.setXY(vertex, (uv.getX(vertex) * faceWidth) / 1.6, (uv.getY(vertex) * faceHeight) / 1.5);
+    }
+  });
 }
 
 export function createHouseExperience(
@@ -242,6 +286,8 @@ export function createHouseExperience(
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
+  // Shadows are redrawn only when the model changes, not on every camera move.
+  renderer.shadowMap.autoUpdate = false;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -263,32 +309,78 @@ export function createHouseExperience(
   controls.maxDistance = 36;
   controls.target.set(0, 2.2, 0);
 
+  const environmentTarget = createSkyEnvironment(renderer, {
+    zenith: "#4C86C6",
+    horizon: "#D6E4F0",
+    ground: "#8A6A50",
+    sun: "#FFE6C0",
+  });
+  scene.environment = environmentTarget.texture;
+  scene.environmentIntensity = 0.5;
+
+  const skyUniforms = {
+    uZenith: { value: new THREE.Color("#4F8FD0") },
+    uHorizon: { value: new THREE.Color("#C8DCF0") },
+  };
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(150, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: skyUniforms,
+      vertexShader: `
+        varying vec3 vDirection;
+        void main() {
+          vDirection = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uZenith;
+        uniform vec3 uHorizon;
+        varying vec3 vDirection;
+        void main() {
+          float height = clamp(normalize(vDirection).y, 0.0, 1.0);
+          gl_FragColor = vec4(mix(uHorizon, uZenith, smoothstep(0.0, 0.5, height)), 1.0);
+          #include <colorspace_fragment>
+        }
+      `,
+    }),
+  );
+  sky.renderOrder = -1;
+  sky.frustumCulled = false;
+  scene.add(sky);
+
   const textures = createProceduralTextures();
   const materials = {
-    soil: new THREE.MeshStandardMaterial({ map: textures.soil, roughness: 0.94, metalness: 0.02 }),
-    concrete: new THREE.MeshStandardMaterial({ color: "#B8B4AC", roughness: 0.85, metalness: 0.05 }),
-    rccDark: new THREE.MeshStandardMaterial({ color: "#8A8782", roughness: 0.88 }),
-    brick: new THREE.MeshStandardMaterial({ map: textures.brick, roughness: 0.86 }),
-    whitePlaster: new THREE.MeshStandardMaterial({ color: "#F3F2EE", roughness: 0.55, metalness: 0.02 }),
+    soil: new THREE.MeshStandardMaterial({ map: textures.soil, color: "#D8CEC8", bumpMap: textures.soil, bumpScale: 2.2, roughness: 0.96 }),
+    concrete: new THREE.MeshStandardMaterial({ map: textures.concreteGrain, bumpMap: textures.concreteGrain, bumpScale: 1.4, color: "#BDB9B1", roughness: 0.9 }),
+    rccDark: new THREE.MeshStandardMaterial({ map: textures.concreteGrain, bumpMap: textures.concreteGrain, bumpScale: 1.8, color: "#918E88", roughness: 0.92 }),
+    brick: new THREE.MeshStandardMaterial({ map: textures.brick, bumpMap: textures.brick, bumpScale: -1.6, roughness: 0.9 }),
+    whitePlaster: new THREE.MeshStandardMaterial({ map: textures.plasterGrain, bumpMap: textures.plasterGrain, bumpScale: 0.6, color: "#F3F2EE", roughness: 0.72 }),
     slateCharcoal: new THREE.MeshStandardMaterial({ color: "#28393E", roughness: 0.48, metalness: 0.12 }),
     darkTrim: new THREE.MeshStandardMaterial({ color: "#2F363A", roughness: 0.45, metalness: 0.18 }),
-    woodCladding: new THREE.MeshStandardMaterial({ map: textures.wood, roughness: 0.42, metalness: 0.06 }),
+    woodCladding: new THREE.MeshStandardMaterial({ map: textures.wood, bumpMap: textures.wood, bumpScale: 0.8, roughness: 0.46, metalness: 0.04 }),
     terracottaAccent: new THREE.MeshStandardMaterial({ color: "#B45D49", roughness: 0.52 }),
     stairTreadRed: new THREE.MeshStandardMaterial({ color: "#9E4234", roughness: 0.45 }),
-    mintInteriorWall: new THREE.MeshStandardMaterial({ color: "#CFE3DC", roughness: 0.6 }),
-    warmCreamWall: new THREE.MeshStandardMaterial({ color: "#F6EFE0", roughness: 0.65 }),
+    mintInteriorWall: new THREE.MeshStandardMaterial({ bumpMap: textures.plasterGrain, bumpScale: 0.5, color: "#CFE3DC", roughness: 0.78 }),
+    warmCreamWall: new THREE.MeshStandardMaterial({ bumpMap: textures.plasterGrain, bumpScale: 0.5, color: "#F6EFE0", roughness: 0.8 }),
     compoundSlats: new THREE.MeshStandardMaterial({ map: textures.compound, roughness: 0.62 }),
     msGrill: new THREE.MeshStandardMaterial({ color: "#2B3136", roughness: 0.35, metalness: 0.78 }),
     chromeSteel: new THREE.MeshStandardMaterial({ color: "#D4D9DE", roughness: 0.22, metalness: 0.88 }),
-    windowGlass: new THREE.MeshPhysicalMaterial({
-      color: "#1D2C33",
-      roughness: 0.08,
-      metalness: 0.1,
-      transmission: 0.55,
+    // Reflective tint without transmission, which would render the scene a second time.
+    windowGlass: new THREE.MeshStandardMaterial({
+      color: "#2A4350",
+      roughness: 0.04,
+      metalness: 0.65,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.62,
+      envMapIntensity: 1.8,
+      emissive: "#FFB969",
+      emissiveIntensity: 0,
     }),
-    floorTile: new THREE.MeshStandardMaterial({ map: textures.floorTile, roughness: 0.28, metalness: 0.05 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: "#F4E6C4", emissive: "#FFD089", emissiveIntensity: 0.4 }),
+    floorTile: new THREE.MeshStandardMaterial({ map: textures.floorTile, roughness: 0.2, metalness: 0.08 }),
     teakFurniture: new THREE.MeshStandardMaterial({ color: "#6E3B1E", roughness: 0.38, metalness: 0.05 }),
     sofaFabric: new THREE.MeshStandardMaterial({ color: "#D6CEC0", roughness: 0.85 }),
     accentCushion: new THREE.MeshStandardMaterial({ color: "#8C4A32", roughness: 0.8 }),
@@ -301,14 +393,16 @@ export function createHouseExperience(
     waterTankWhite: new THREE.MeshStandardMaterial({ color: "#F4F6F8", roughness: 0.35 }),
   };
 
-  const hemiLight = new THREE.HemisphereLight("#EBF4FF", "#8A563B", 0.78);
+  const hemiLight = new THREE.HemisphereLight("#EBF4FF", "#8A563B", 0.6);
   scene.add(hemiLight);
-  const sunLight = new THREE.DirectionalLight("#FFF6E5", 1.85);
+  const sunLight = new THREE.DirectionalLight("#FFEBCB", 2.3);
   sunLight.position.set(14, 22, 16);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(isMobile ? 512 : 1536, isMobile ? 512 : 1536);
+  sunLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
   Object.assign(sunLight.shadow.camera, { near: 2, far: 55, left: -14, right: 14, top: 14, bottom: -14 });
-  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.bias = -0.0003;
+  sunLight.shadow.normalBias = 0.025;
+  sunLight.shadow.radius = 3;
   scene.add(sunLight);
 
   const pointLights = {
@@ -319,6 +413,7 @@ export function createHouseExperience(
     bedroom1: new THREE.PointLight("#FFE4BA", 1, 8, 1.6),
     bedroom2: new THREE.PointLight("#FFE4BA", 1, 8, 1.6),
     pooja: new THREE.PointLight("#FF9D2E", 1.2, 4, 1.8),
+    kitchen: new THREE.PointLight("#FFEBCB", 1, 6, 1.6),
   };
   pointLights.portico1.position.set(1.6, 2.75, 4.4);
   pointLights.portico2.position.set(3.2, 2.75, 4.4);
@@ -327,6 +422,7 @@ export function createHouseExperience(
   pointLights.bedroom1.position.set(-1.8, 2.6, -2.5);
   pointLights.bedroom2.position.set(1.8, 2.6, -2.5);
   pointLights.pooja.position.set(0.3, 1.5, 0.2);
+  pointLights.kitchen.position.set(2.2, 2.7, 0.1);
   scene.add(...Object.values(pointLights));
 
   const stageGroups = {
@@ -349,6 +445,13 @@ export function createHouseExperience(
     castShadow = true,
     receiveShadow = true,
   ) => {
+    if (
+      geometry instanceof THREE.BoxGeometry &&
+      (material === materials.brick || material === materials.concrete ||
+        material === materials.rccDark || material === materials.whitePlaster)
+    ) {
+      tileBoxUvs(geometry);
+    }
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(...position);
     mesh.rotation.set(...rotation);
@@ -395,6 +498,14 @@ export function createHouseExperience(
     );
   };
 
+  // Brick walls get plaster on their room-facing side once the finishing stage starts.
+  const plasteredWalls: Array<{ mesh: THREE.Mesh; finished: THREE.Material[] }> = [];
+  const setPlastered = (plastered: boolean) => {
+    plasteredWalls.forEach(({ mesh, finished }) => {
+      mesh.material = plastered ? finished : materials.brick;
+    });
+  };
+
   const buildStage3Structure = () => {
     const columns: Vector3Tuple[] = [
       [-4.1, 2, 4.8], [-0.6, 2, 4.8], [3.85, 2, 4.8],
@@ -405,17 +516,28 @@ export function createHouseExperience(
     columns.forEach((position) => {
       stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(0.28, 3.05, 0.28), materials.rccDark, position));
     });
-    const addWall = (size: Vector3Tuple, position: Vector3Tuple, material = materials.brick) => {
-      stageGroups.structure.add(makeMesh(new THREE.BoxGeometry(...size), material, position));
+    const addWall = (
+      size: Vector3Tuple,
+      position: Vector3Tuple,
+      material = materials.brick,
+      roomFace?: number,
+    ) => {
+      const mesh = makeMesh(new THREE.BoxGeometry(...size), material, position);
+      if (roomFace !== undefined) {
+        const finished: THREE.Material[] = Array.from({ length: 6 }, () => materials.brick);
+        finished[roomFace] = materials.warmCreamWall;
+        plasteredWalls.push({ mesh, finished });
+      }
+      stageGroups.structure.add(mesh);
     };
-    addWall([0.24, 3, 10], [-4.1, 2, -0.2]);
-    addWall([8.15, 3, 0.24], [-0.12, 2, -5.2]);
-    addWall([0.24, 3, 6.6], [3.85, 2, -1.9]);
-    addWall([3.5, 0.85, 0.24], [-2.35, 0.92, 4.8]);
-    addWall([3.5, 0.65, 0.24], [-2.35, 3.17, 4.8]);
-    addWall([1.35, 1.5, 0.24], [-3.42, 2.1, 4.8]);
-    addWall([1.15, 1.5, 0.24], [-1.17, 2.1, 4.8]);
-    addWall([0.24, 3, 3.45], [-0.6, 2, 3.07]);
+    addWall([0.24, 3, 10], [-4.1, 2, -0.2], materials.brick, 0);
+    addWall([8.15, 3, 0.24], [-0.12, 2, -5.2], materials.brick, 4);
+    addWall([0.24, 3, 6.6], [3.85, 2, -1.9], materials.brick, 1);
+    addWall([3.5, 0.85, 0.24], [-2.35, 0.92, 4.8], materials.brick, 5);
+    addWall([3.5, 0.65, 0.24], [-2.35, 3.17, 4.8], materials.brick, 5);
+    addWall([1.35, 1.5, 0.24], [-3.42, 2.1, 4.8], materials.brick, 5);
+    addWall([1.15, 1.5, 0.24], [-1.17, 2.1, 4.8], materials.brick, 5);
+    addWall([0.24, 3, 3.45], [-0.6, 2, 3.07], materials.brick, 1);
     addWall([1.3, 3, 0.24], [0.05, 2, 1.35], materials.mintInteriorWall);
     addWall([1.9, 3, 0.24], [2.9, 2, 1.35], materials.mintInteriorWall);
     addWall([1.3, 0.85, 0.24], [1.3, 3.07, 1.35], materials.mintInteriorWall);
@@ -538,9 +660,9 @@ export function createHouseExperience(
       makeMesh(new THREE.BoxGeometry(0.36, 3.12, 0.42), materials.slateCharcoal, [-0.68, 2.02, 4.96]),
       makeMesh(new THREE.BoxGeometry(5.12, 0.38, 0.44), materials.slateCharcoal, [1.69, 3.45, 4.96]),
       makeMesh(new THREE.BoxGeometry(4.65, 0.2, 3.65), materials.whitePlaster, [1.65, 3.45, 3.15]),
-      makeMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16), materials.brassGold, [1.6, 3.34, 4.4]),
-      makeMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16), materials.brassGold, [3.2, 3.34, 4.4]),
-      makeMesh(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 16), materials.brassGold, [-1.3, 3.34, 5.05]),
+      makeMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16), materials.lampGlow, [1.6, 3.34, 4.4]),
+      makeMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16), materials.lampGlow, [3.2, 3.34, 4.4]),
+      makeMesh(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 16), materials.lampGlow, [-1.3, 3.34, 5.05]),
     );
   };
 
@@ -728,12 +850,15 @@ export function createHouseExperience(
     setGroupScaleY(stageGroups.facadeDetails, (progress - 0.54) / 0.22);
     setGroupScaleY(stageGroups.finishes, (progress - 0.74) / 0.16);
     setGroupScaleY(stageGroups.compound, (progress - 0.88) / 0.12);
+    setPlastered(progress >= 0.74);
+    renderer.shadowMap.needsUpdate = true;
     if (currentMode === "construction") {
-      const angle = THREE.MathUtils.lerp(-0.68, 0.38, progress);
-      const radius = THREE.MathUtils.lerp(18.5, 15.2, progress);
-      const height = THREE.MathUtils.lerp(8.5, 4.4, progress);
+      const paced = THREE.MathUtils.lerp(progress, THREE.MathUtils.smoothstep(progress, 0, 1), 0.6);
+      const angle = THREE.MathUtils.lerp(-0.68, 0.38, paced);
+      const radius = THREE.MathUtils.lerp(18.5, 15.2, paced);
+      const height = THREE.MathUtils.lerp(8.5, 4.4, paced);
       camera.position.set(Math.sin(angle) * radius, height, Math.cos(angle) * radius);
-      controls.target.set(0, THREE.MathUtils.lerp(0.8, 2.35, progress), 0.5);
+      controls.target.set(0, THREE.MathUtils.lerp(0.8, 2.35, paced), 0.5);
       camera.lookAt(controls.target);
       controls.update();
     }
@@ -755,46 +880,42 @@ export function createHouseExperience(
     const config = roomConfigs[room];
     if (!config) return;
     ensureInteriorBuilt();
+    renderer.shadowMap.needsUpdate = true;
     if (freeWalk) setFreeWalk(false);
     selectedRoom = room;
     flyCameraTo(config.cameraPosition, config.target, 0.95);
   };
 
+  const applyLighting = () => {
+    const backdrop = evening ? "#0B152B" : "#C8DCF0";
+    const indoors = currentMode === "interior" || currentMode === "dollhouse";
+    const room = indoors ? 1.3 : 1;
+    scene.background = new THREE.Color(backdrop);
+    if (scene.fog instanceof THREE.FogExp2) scene.fog.color.set(backdrop);
+    skyUniforms.uHorizon.value.set(evening ? "#1C2C50" : "#C8DCF0");
+    skyUniforms.uZenith.value.set(evening ? "#050B1B" : "#4F8FD0");
+    scene.environmentIntensity = evening ? 0.14 : 0.5;
+    hemiLight.color.set(evening ? "#3A5385" : "#EBF4FF");
+    hemiLight.groundColor.set(evening ? "#2B1B12" : "#8A563B");
+    hemiLight.intensity = evening ? 0.4 : 0.6;
+    sunLight.color.set(evening ? "#7393D6" : "#FFEBCB");
+    sunLight.intensity = evening ? 0.5 : 2.3;
+    pointLights.portico1.intensity = evening ? 3.2 : 1.2;
+    pointLights.portico2.intensity = evening ? 3 : 1.1;
+    pointLights.facade.intensity = evening ? 2.8 : 0.9;
+    pointLights.living.intensity = (evening ? 2.6 : 1.3) * room;
+    pointLights.bedroom1.intensity = (evening ? 2.1 : 1.1) * room;
+    pointLights.bedroom2.intensity = (evening ? 2.1 : 1.1) * room;
+    pointLights.pooja.intensity = (evening ? 2.2 : 1.2) * room;
+    pointLights.kitchen.intensity = (evening ? 2.1 : 0.9) * room;
+    materials.windowGlass.emissiveIntensity = evening ? 0.55 : 0;
+    materials.lampGlow.emissiveIntensity = evening ? 2.4 : 0.4;
+    renderer.toneMappingExposure = evening ? 1.18 : indoors ? 1.12 : 1.05;
+  };
+
   const setLighting = (isEvening: boolean) => {
     evening = isEvening;
-    if (evening) {
-      scene.background = new THREE.Color("#0B152B");
-      if (scene.fog instanceof THREE.FogExp2) scene.fog.color.set("#0B152B");
-      hemiLight.color.set("#3A5385");
-      hemiLight.groundColor.set("#2B1B12");
-      hemiLight.intensity = 0.42;
-      sunLight.color.set("#7393D6");
-      sunLight.intensity = 0.45;
-      pointLights.portico1.intensity = 3.2;
-      pointLights.portico2.intensity = 3;
-      pointLights.facade.intensity = 2.8;
-      pointLights.living.intensity = 2.6;
-      pointLights.bedroom1.intensity = 2.1;
-      pointLights.bedroom2.intensity = 2.1;
-      pointLights.pooja.intensity = 2.2;
-      renderer.toneMappingExposure = 1.18;
-    } else {
-      scene.background = new THREE.Color("#C8DCF0");
-      if (scene.fog instanceof THREE.FogExp2) scene.fog.color.set("#C8DCF0");
-      hemiLight.color.set("#EBF4FF");
-      hemiLight.groundColor.set("#8A563B");
-      hemiLight.intensity = 0.78;
-      sunLight.color.set("#FFF6E5");
-      sunLight.intensity = 1.85;
-      pointLights.portico1.intensity = 1.2;
-      pointLights.portico2.intensity = 1.1;
-      pointLights.facade.intensity = 0.9;
-      pointLights.living.intensity = 1.1;
-      pointLights.bedroom1.intensity = 0.9;
-      pointLights.bedroom2.intensity = 0.9;
-      pointLights.pooja.intensity = 1.2;
-      renderer.toneMappingExposure = 1.08;
-    }
+    applyLighting();
     scheduleFrame();
   };
 
@@ -831,6 +952,8 @@ export function createHouseExperience(
 
   const setMode = (mode: HouseExperienceMode) => {
     currentMode = mode;
+    applyLighting();
+    renderer.shadowMap.needsUpdate = true;
     if (mode === "dollhouse") pinUpdateTime = 0;
     if (mode !== "interior" && freeWalk) setFreeWalk(false);
     if (mode === "construction") {
@@ -949,7 +1072,7 @@ export function createHouseExperience(
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, nextIsMobile ? 1 : 1.25));
     renderer.setSize(width, height);
-    sunLight.shadow.mapSize.set(nextIsMobile ? 512 : 1536, nextIsMobile ? 512 : 1536);
+    sunLight.shadow.mapSize.set(nextIsMobile ? 1024 : 2048, nextIsMobile ? 1024 : 2048);
     sunLight.shadow.map?.dispose();
     sunLight.shadow.map = null;
     scheduleFrame();
@@ -1045,7 +1168,18 @@ export function createHouseExperience(
       const eased = rawProgress < 0.5
         ? 4 * rawProgress * rawProgress * rawProgress
         : 1 - Math.pow(-2 * rawProgress + 2, 3) / 2;
-      camera.position.lerpVectors(cameraTween.startPosition, cameraTween.endPosition, eased);
+      const { startPosition, endPosition } = cameraTween;
+      camera.position.lerpVectors(startPosition, endPosition, eased);
+      const startRadius = Math.hypot(startPosition.x, startPosition.z);
+      const endRadius = Math.hypot(endPosition.x, endPosition.z);
+      if (startRadius > 7.5 && endRadius > 7.5) {
+        const startAngle = Math.atan2(startPosition.x, startPosition.z);
+        const difference = Math.atan2(endPosition.x, endPosition.z) - startAngle;
+        const angle = startAngle + Math.atan2(Math.sin(difference), Math.cos(difference)) * eased;
+        const radius = THREE.MathUtils.lerp(startRadius, endRadius, eased);
+        camera.position.x = Math.sin(angle) * radius;
+        camera.position.z = Math.cos(angle) * radius;
+      }
       controls.target.lerpVectors(cameraTween.startTarget, cameraTween.endTarget, eased);
       if (rawProgress >= 1) cameraTween = null;
     }
@@ -1059,6 +1193,7 @@ export function createHouseExperience(
     if (freeWalk) updateFreeWalk(delta);
     else controls.update();
     updatePlanPins(now);
+    sky.position.copy(camera.position);
     renderer.render(scene, camera);
     if (
       (currentMode === "construction" && constructionPlaying) ||
@@ -1103,7 +1238,7 @@ export function createHouseExperience(
     },
     setLighting,
     setCameraPreset: (preset) => {
-      flyCameraTo(cameraPresets[preset].position, cameraPresets[preset].target);
+      flyCameraTo(cameraPresets[preset].position, cameraPresets[preset].target, 1.35);
     },
     setDollhouseTop,
     selectRoom,
@@ -1146,6 +1281,9 @@ export function createHouseExperience(
           usedMaterials.add(material);
         });
       });
+      // Some materials may be swapped off their meshes at this moment.
+      Object.values(materials).forEach((material) => usedMaterials.add(material));
+      environmentTarget.dispose();
       geometries.forEach((geometry) => geometry.dispose());
       usedMaterials.forEach((material) => material.dispose());
       usedTextures.forEach((texture) => texture.dispose());

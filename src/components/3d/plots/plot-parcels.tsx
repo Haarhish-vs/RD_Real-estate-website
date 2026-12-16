@@ -21,6 +21,9 @@ export function PlotParcels({
 }: PlotParcelsProps) {
   const [hoveredPlotId, setHoveredPlotId] = useState<number | null>(null);
   const plotLabels = useMemo(() => createPlotLabels(plots), [plots]);
+  const groundBump = useMemo(() => createGroundBump(), []);
+
+  useEffect(() => () => groundBump.dispose(), [groundBump]);
 
   useEffect(
     () => () => {
@@ -51,6 +54,7 @@ export function PlotParcels({
             selected={selected}
             hovered={hovered}
             interactionEnabled={interactionEnabled}
+            groundBump={groundBump}
             onSelect={onSelectPlot}
             onHover={setHoveredPlotId}
           />
@@ -67,7 +71,9 @@ function PlotParcel({
   interactionEnabled,
   onSelect,
   onHover,
+  groundBump,
 }: {
+  groundBump: THREE.Texture;
   plot: PlotRecord;
   selected: boolean;
   hovered: boolean;
@@ -162,7 +168,13 @@ function PlotParcel({
         }}
       >
         <boxGeometry args={[plot.width - 0.3, 0.19, plot.depth - 0.3]} />
-        <meshStandardMaterial ref={padMaterialRef} color={scenePalette.soil} roughness={0.88} />
+        <meshStandardMaterial
+          ref={padMaterialRef}
+          color={scenePalette.soil}
+          bumpMap={groundBump}
+          bumpScale={1.4}
+          roughness={0.9}
+        />
       </mesh>
 
       <mesh
@@ -185,6 +197,26 @@ function PlotParcel({
       <PlotEdge width={plot.width} depth={plot.depth} selected={selected} />
     </group>
   );
+}
+
+// Height-only grain, so the hover and selection colours stay exactly as set.
+function createGroundBump() {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  let seed = 5231;
+  for (let index = 0; index < data.length; index += 4) {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    const value = 90 + Math.floor((seed / 4294967296) * 110);
+    data.set([value, value, value, 255], index);
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 2);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function createPlotLabels(plots: PlotRecord[]) {

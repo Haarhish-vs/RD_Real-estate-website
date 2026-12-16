@@ -2422,3 +2422,426 @@ body.rd-cinematic-opening .hero-scroll {
     justify-content: flex-start;
   }
 }
+
+/* ==========================================================================
+   Premium refinement layer: type scale, spacing, surfaces and motion.
+   Presentation only; layout behaviour and state classes are defined above.
+   ========================================================================== */
+
+:root {
+  --rd-text-2xs: 0.6875rem;
+  --rd-text-xs: 0.75rem;
+  --rd-text-sm: 0.8125rem;
+  --rd-text-md: 0.9375rem;
+  --rd-muted: color-mix(in srgb, var(--rd-ivory) 74%, transparent);
+  --rd-radius-sm: 4px;
+  --rd-radius-md: 10px;
+  --rd-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --rd-shadow: 0 24px 60px rgb(0 0 0 / 38%);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Header and navigation */
+.brand-wordmark,
+.footer-brand {
+  font-size: var(--rd-text-sm);
+  letter-spacing: 0.24em;
+}
+
+.primary-navigation {
+  font-size: var(--rd-text-xs);
+  letter-spacing: 0.12em;
+}
+
+.primary-navigation a:not(.navigation-cta) {
+  position: relative;
+  padding-block: 6px;
+}
+
+.primary-navigation a:not(.navigation-cta)::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: var(--rd-light-gold);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 320ms var(--rd-ease);
+}
+
+.primary-navigation a:not(.navigation-cta):hover::after,
+.primary-navigation a:not(.navigation-cta):focus-visible::after {
+  transform: scaleX(1);
+}
+
+.primary-navigation .navigation-cta {
+  padding: 12px 20px;
+  transition: color 220ms ease, background-color 220ms ease, border-color 220ms ease;
+}
+
+.primary-navigation .navigation-cta:hover {
+  border-color: var(--rd-light-gold);
+  background: var(--rd-light-gold);
+  color: var(--rd-midnight);
+}
+
+/* Hero */
+.hero-section::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: radial-gradient(ellipse 66% 62% at 0 22%, rgb(5 11 27 / 80%), transparent 72%);
+  content: "";
+  pointer-events: none;
+}
+
+.eyebrow {
+  font-size: var(--rd-text-2xs);
+  letter-spacing: 0.24em;
+}
+
+.hero-heading h1 {
+  margin: 16px 0 6px;
+  line-height: 0.98;
+  text-shadow: 0 2px 28px rgb(5 11 27 / 55%);
+}
+
+.hero-heading .eyebrow {
+  text-shadow: 0 1px 10px rgb(5 11 27 / 80%);
+}
+
+.hero-actions {
+  margin-top: 22px;
+}
+
+/* Buttons */
+.button {
+  min-height: 50px;
+  padding: 0 26px;
+  border-radius: var(--rd-radius-sm);
+  font-size: var(--rd-text-2xs);
+  letter-spacing: 0.16em;
+  transition: transform 280ms var(--rd-ease), box-shadow 280ms var(--rd-ease),
+    background-color 220ms ease, border-color 220ms ease;
+}
+
+.button-gold {
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--rd-gold) 24%, transparent);
+}
+
+.button-gold:hover {
+  box-shadow: 0 16px 40px color-mix(in srgb, var(--rd-gold) 38%, transparent);
+}
+
+.button svg {
+  transition: transform 280ms var(--rd-ease);
+}
+
+.button:hover svg {
+  transform: translateX(3px);
+}
+
+/* Plot inspector */
+.plot-inspector {
+  padding: 26px;
+  border-radius: var(--rd-radius-md);
+  box-shadow: var(--rd-shadow), inset 0 1px 0 rgb(245 242 234 / 7%);
+}
+
+.inspector-heading h2 {
+  font-size: 2rem;
+}
+
+.inspector-count,
+.detail-label,
+.plot-selector-heading,
+.text-button {
+  font-size: var(--rd-text-2xs);
+}
+
+.inspector-copy {
+  color: var(--rd-muted);
+  font-size: var(--rd-text-sm);
+}
+
+.plot-detail p {
+  color: var(--rd-muted);
+  font-size: var(--rd-text-xs);
+}
+
+.plot-detail .detail-note {
+  font-size: var(--rd-text-2xs);
+}
+
+.plot-lead-button,
+.plot-navigation-button {
+  border-radius: var(--rd-radius-sm);
+  font-size: var(--rd-text-2xs);
+}
+
+.plot-selector-button {
+  height: 40px;
+  border-radius: var(--rd-radius-sm);
+  font-size: var(--rd-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.conceptual-note {
+  color: color-mix(in srgb, var(--rd-ivory) 62%, transparent);
+  font-size: var(--rd-text-2xs);
+}
+
+/* Scene controls */
+.camera-presets,
+.camera-utilities {
+  border-radius: var(--rd-radius-md);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 32%);
+}
+
+.camera-button,
+.camera-icon-button,
+.camera-replay {
+  border-radius: 6px;
+  font-size: var(--rd-text-2xs);
+}
+
+.scene-caption {
+  font-size: var(--rd-text-2xs);
+  text-shadow: 0 1px 8px rgb(5 11 27 / 90%);
+}
+
+/* Enquiry and site visit modal */
+.lead-modal {
+  box-shadow: var(--rd-shadow), inset 0 1px 0 rgb(245 242 234 / 7%);
+}
+
+.lead-modal-intro p,
+.lead-input-wrap input,
+.lead-input-wrap select,
+.lead-input-wrap textarea {
+  font-size: var(--rd-text-sm);
+}
+
+.lead-field {
+  font-size: var(--rd-text-xs);
+}
+
+.lead-brand-caption,
+.lead-plot-facts small,
+.lead-fact-label,
+.lead-trust-note p,
+.lead-field-error {
+  font-size: var(--rd-text-2xs);
+}
+
+/* Content sections and cards */
+.cms-home-section .eyebrow + h2 {
+  margin-top: 16px;
+  margin-bottom: 44px;
+}
+
+.cms-project-grid,
+.cms-service-grid,
+.cms-gallery-grid {
+  gap: 26px;
+}
+
+.cms-project-card,
+.cms-service-card,
+.cms-gallery-card {
+  border-radius: var(--rd-radius-md);
+  transition: transform 420ms var(--rd-ease), border-color 320ms ease, box-shadow 420ms var(--rd-ease);
+}
+
+.cms-project-card:hover,
+.cms-service-card:hover,
+.cms-gallery-card:hover {
+  border-color: var(--rd-line-gold);
+  box-shadow: var(--rd-shadow);
+  transform: translateY(-4px);
+}
+
+.cms-project-card > img,
+.cms-gallery-card img {
+  transition: transform 700ms var(--rd-ease);
+}
+
+.cms-project-card:hover > img,
+.cms-gallery-card:hover img {
+  transform: scale(1.04);
+}
+
+.cms-project-card > div,
+.cms-service-card {
+  padding: 28px;
+}
+
+/* Clip the image zoom to the media area, not the caption below it. */
+.cms-project-card > img + div {
+  position: relative;
+  background: var(--rd-deep-navy);
+}
+
+.cms-gallery-card p {
+  position: relative;
+  margin: 0;
+  background: var(--rd-deep-navy);
+  font-size: var(--rd-text-sm);
+}
+
+.cms-project-card span,
+.cms-card-description,
+.cms-service-card p {
+  color: var(--rd-muted);
+  font-size: var(--rd-text-sm);
+}
+
+/* Footer */
+.site-footer {
+  min-height: 120px;
+  border-top-color: var(--rd-line-gold);
+  color: color-mix(in srgb, var(--rd-ivory) 66%, transparent);
+  font-size: var(--rd-text-xs);
+  letter-spacing: 0.02em;
+}
+
+.cms-footer-links {
+  gap: 24px;
+}
+
+.cms-footer-links a {
+  transition: color 200ms ease;
+}
+
+.cms-footer-links a:hover {
+  color: var(--rd-light-gold);
+}
+
+@media (max-width: 1100px) {
+  .camera-button span {
+    font-size: var(--rd-text-2xs);
+  }
+}
+
+@media (max-width: 760px) {
+  .brand-wordmark {
+    font-size: var(--rd-text-2xs);
+  }
+
+  .primary-navigation {
+    border-radius: var(--rd-radius-md);
+    box-shadow: var(--rd-shadow);
+  }
+
+  .primary-navigation a:not(.navigation-cta) {
+    padding-block: 14px;
+  }
+
+  .primary-navigation a:not(.navigation-cta)::after {
+    display: none;
+  }
+
+  .plot-inspector {
+    padding: 29px 21px 24px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .plot-inspector.is-open {
+    padding: 13px max(21px, env(safe-area-inset-left)) calc(18px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -18px 50px rgb(0 0 0 / 45%);
+  }
+
+  .plot-selector-button {
+    height: 44px;
+  }
+
+  /* 16px keeps iOS from zooming the page when a field is focused. */
+  .lead-input-wrap input,
+  .lead-input-wrap select,
+  .lead-input-wrap textarea {
+    font-size: 1rem;
+  }
+
+  .lead-modal {
+    border-radius: 18px 18px 0 0;
+  }
+
+  .site-footer > span {
+    line-height: 1.6;
+  }
+}
+
+@media (max-width: 390px) {
+  .camera-button span {
+    font-size: 0.625rem;
+  }
+}
+
+.plot-inspector {
+  scrollbar-color: var(--rd-line-gold) transparent;
+  scrollbar-width: thin;
+}
+
+/* Tighter rhythm once a plot is selected so the plot grid stays in view. */
+@media (min-width: 761px) {
+  .plot-inspector.is-open .inspector-heading {
+    padding-bottom: 14px;
+  }
+
+  .plot-inspector.is-open .plot-detail {
+    padding: 14px 0 12px;
+  }
+
+  .plot-inspector.is-open .plot-detail strong {
+    font-size: 2.25rem;
+  }
+
+  .plot-inspector.is-open .detail-divider {
+    margin: 12px 0 10px;
+  }
+
+  .plot-inspector.is-open .plot-navigation {
+    margin: 12px 0 10px;
+  }
+
+  .plot-inspector.is-open .plot-selector-button {
+    height: 34px;
+  }
+
+  .plot-inspector.is-open .conceptual-note {
+    margin-top: 10px;
+  }
+}
+
+@media (min-width: 761px) {
+  .plot-inspector.is-open {
+    top: 112px;
+    bottom: 20px;
+    padding-block: 22px;
+  }
+
+  .plot-inspector.is-open .plot-lead-actions {
+    margin-block: 10px;
+  }
+
+  .plot-inspector.is-open .plot-selector {
+    gap: 6px;
+  }
+
+  .plot-inspector.is-open .plot-selector-button {
+    height: 32px;
+  }
+}

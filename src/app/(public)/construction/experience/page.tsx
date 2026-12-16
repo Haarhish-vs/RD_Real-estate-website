@@ -98,53 +98,57 @@ async function ConstructionContent() {
   return (
     <>
       {designs.length || stages.length ? (
-        <section className="cms-construction-content" aria-label="Published house designs and construction progress">
-          {designs.length ? (
-            <div className="cms-construction-block">
-              <p className="eyebrow">RD HOMES · 3D LIBRARY</p>
-              <h2>Published house designs</h2>
-              <div className="cms-house-grid">
-                {designs.map((design) => {
-                  const thumbnail = safeMediaUrl(design.thumbnail_url);
-                  const modelUrl = safeMediaUrl(design.model_3d_url);
-                  return (
-                    <article className="cms-house-card" key={design.id}>
-                      {thumbnail ? <img alt="" height={400} loading="lazy" src={thumbnail} width={640} /> : null}
-                      <div>
-                        <h3>{design.name}</h3>
-                        {design.description ? <p>{design.description}</p> : null}
-                        <span>{design.floors} floor{design.floors === 1 ? "" : "s"}{design.built_up_area ? ` · ${design.built_up_area} ${design.area_unit}` : ""}</span>
-                        {modelUrl ? <a href={modelUrl} rel="noreferrer" target="_blank">Open 3D model</a> : null}
-                      </div>
-                    </article>
-                  );
-                })}
+        <>
+          <a className="house-content-jump" href="#house-content">Designs &amp; progress ↓</a>
+          <section className="cms-construction-content" id="house-content" aria-label="Published house designs and construction progress">
+            <a className="house-content-back" href="#top">↑ Back to 3D</a>
+            {designs.length ? (
+              <div className="cms-construction-block">
+                <p className="eyebrow">RD HOMES · 3D LIBRARY</p>
+                <h2>Published house designs</h2>
+                <div className="cms-house-grid">
+                  {designs.map((design) => {
+                    const thumbnail = safeMediaUrl(design.thumbnail_url);
+                    const modelUrl = safeMediaUrl(design.model_3d_url);
+                    return (
+                      <article className="cms-house-card" key={design.id}>
+                        {thumbnail ? <img alt="" height={400} loading="lazy" src={thumbnail} width={640} /> : null}
+                        <div>
+                          <h3>{design.name}</h3>
+                          {design.description ? <p>{design.description}</p> : null}
+                          <span>{design.floors} floor{design.floors === 1 ? "" : "s"}{design.built_up_area ? ` · ${design.built_up_area} ${design.area_unit}` : ""}</span>
+                          {modelUrl ? <a href={modelUrl} rel="noreferrer" target="_blank">Open 3D model</a> : null}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ) : null}
-          {stages.length ? (
-            <div className="cms-construction-block">
-              <p className="eyebrow">BUILDING WITH CARE</p>
-              <h2>Construction progress</h2>
-              <ol className="cms-stage-list">
-                {stages.map((stage) => (
-                  <li key={stage.id}>
-                    <div className="cms-stage-heading">
-                      <div>
-                        <h3>{stage.title}</h3>
-                        {stage.description ? <p>{stage.description}</p> : null}
+            ) : null}
+            {stages.length ? (
+              <div className="cms-construction-block">
+                <p className="eyebrow">BUILDING WITH CARE</p>
+                <h2>Construction progress</h2>
+                <ol className="cms-stage-list">
+                  {stages.map((stage) => (
+                    <li key={stage.id}>
+                      <div className="cms-stage-heading">
+                        <div>
+                          <h3>{stage.title}</h3>
+                          {stage.description ? <p>{stage.description}</p> : null}
+                        </div>
+                        <strong>{stage.progress_percent}%</strong>
                       </div>
-                      <strong>{stage.progress_percent}%</strong>
-                    </div>
-                    <div aria-label={`${stage.title} ${stage.progress_percent}% complete`} className="cms-stage-track">
-                      <span style={{ width: `${stage.progress_percent}%` }} />
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          ) : null}
-        </section>
+                      <div aria-label={`${stage.title} ${stage.progress_percent}% complete`} className="cms-stage-track">
+                        <span style={{ width: `${stage.progress_percent}%` }} />
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : null}
+          </section>
+        </>
       ) : null}
     </>
   );

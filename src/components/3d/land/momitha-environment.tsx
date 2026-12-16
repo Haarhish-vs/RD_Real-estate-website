@@ -1,8 +1,10 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { CinematicClouds } from "@/components/3d/land/cinematic-clouds";
+import { createSkyEnvironment } from "@/components/3d/shared/environment-lighting";
 import { brand, scenePalette } from "@/constants/brand";
 
 const trees = [
@@ -22,10 +24,25 @@ const cloudClusters = [
   [-12, 74, 120, 0.95], [112, 82, 132, 1.1],
 ] as const;
 
-export function MomithaEnvironment({ introPlaying }: { introPlaying: boolean }) {
+export function MomithaEnvironment({
+  introPlaying,
+  flightPath,
+}: {
+  introPlaying: boolean;
+  flightPath: THREE.Vector3[];
+}) {
   const isMobile = useMemo(() => window.matchMedia("(max-width: 760px)").matches, []);
-  const grassTexture = useMemo(() => createSurfaceTexture("#4A5D34", "grass"), []);
-  const soilTexture = useMemo(() => createSurfaceTexture("#806044", "soil"), []);
+  const grassTexture = useMemo(() => {
+    const texture = createSurfaceTexture(scenePalette.meadow, "grass");
+    texture.repeat.set(26, 26);
+    return texture;
+  }, []);
+  const soilTexture = useMemo(() => {
+    const texture = createSurfaceTexture(scenePalette.soil, "soil");
+    texture.repeat.set(6, 8);
+    return texture;
+  }, []);
+  const concreteTexture = useMemo(() => createSurfaceTexture("#FFFFFF", "concrete"), []);
   const verticalRoadTexture = useMemo(() => {
     const texture = createSurfaceTexture("#252A31", "asphalt");
     texture.repeat.set(1.5, 24);
@@ -53,6 +70,19 @@ export function MomithaEnvironment({ introPlaying }: { introPlaying: boolean }) 
       positions.setY(index, -0.13 + blend * elevation);
     }
 
+    // Broad tonal patches break up the repeating grass tile; positions are untouched.
+    const tints = new Float32Array(positions.count * 3);
+    for (let index = 0; index < positions.count; index += 1) {
+      const x = positions.getX(index);
+      const z = positions.getZ(index);
+      const patch =
+        Math.sin(x * 0.047 + z * 0.021) * Math.cos(z * 0.053 - x * 0.012) +
+        Math.sin((x - z) * 0.11) * 0.35;
+      const shade = 1 + patch * 0.14;
+      tints.set([shade * (1 + patch * 0.06), shade, shade * (1 - patch * 0.05)], index * 3);
+    }
+    geometry.setAttribute("color", new THREE.BufferAttribute(tints, 3));
+
     geometry.computeVertexNormals();
     return geometry;
   }, []);
@@ -64,25 +94,30 @@ export function MomithaEnvironment({ introPlaying }: { introPlaying: boolean }) 
       soilTexture.dispose();
       verticalRoadTexture.dispose();
       horizontalRoadTexture.dispose();
+      concreteTexture.dispose();
     },
-    [grassTexture, horizontalRoadTexture, soilTexture, terrainGeometry, verticalRoadTexture],
+    [concreteTexture, grassTexture, horizontalRoadTexture, soilTexture, terrainGeometry, verticalRoadTexture],
   );
 
   return (
     <group>
       <SkyDome />
-      <ambientLight intensity={0.72} />
+      <EnvironmentLighting />
+      <StaticShadows />
+      <ambientLight intensity={0.22} />
       <hemisphereLight
-        args={[scenePalette.skyMid, scenePalette.land, 0.92]}
+        args={[scenePalette.skyMid, scenePalette.land, 1]}
         position={[0, 120, 0]}
       />
       <directionalLight
         castShadow
-        color={scenePalette.skyHorizon}
-        intensity={2.25}
-        position={[-72, 115, -76]}
+        color={scenePalette.sunlight}
+        intensity={3.3}
+        position={[-84, 92, -62]}
         shadow-bias={-0.0002}
-        shadow-mapSize={isMobile ? [768, 768] : [1280, 1280]}
+        shadow-normalBias={0.06}
+        shadow-radius={3}
+        shadow-mapSize={isMobile ? [1024, 1024] : [2048, 2048]}
         shadow-camera-left={-90}
         shadow-camera-right={90}
         shadow-camera-top={90}
@@ -90,7 +125,7 @@ export function MomithaEnvironment({ introPlaying }: { introPlaying: boolean }) 
       />
       <directionalLight
         color={scenePalette.skyMid}
-        intensity={0.48}
+        intensity={0.55}
         position={[65, 48, 72]}
       />
 
@@ -99,24 +134,36 @@ export function MomithaEnvironment({ introPlaying }: { introPlaying: boolean }) 
         rotation={[0, 0, 0]}
         receiveShadow
       >
-        <meshStandardMaterial map={grassTexture} color="#FFFFFF" roughness={0.96} />
+        <meshStandardMaterial
+          map={grassTexture}
+          bumpMap={grassTexture}
+          bumpScale={1.2}
+          color="#FFFFFF"
+          roughness={0.96}
+          vertexColors
+        />
       </mesh>
 
       <mesh position={[-0.5, -0.055, -4]} receiveShadow>
         <boxGeometry args={[75.8, 0.16, 94.2]} />
-        <meshStandardMaterial map={soilTexture} color="#FFFFFF" roughness={0.92} />
+        <meshStandardMaterial map={soilTexture} bumpMap={soilTexture} bumpScale={1.6} color="#FFFFFF" roughness={0.93} />
       </mesh>
 
-      <Roadway x={-17} z={2} width={7.6} length={102} texture={verticalRoadTexture} />
-      <Roadway x={15.6} z={-6.5} width={7.6} length={74} texture={verticalRoadTexture} />
-      <Roadway x={-0.7} z={30.8} width={43} length={7.2} horizontal texture={horizontalRoadTexture} />
-      <Roadway x={-0.7} z={-43.2} width={40.2} length={5.8} horizontal texture={horizontalRoadTexture} />
+      <Roadway concrete={concreteTexture} x={-17} z={2} width={7.6} length={102} texture={verticalRoadTexture} />
+      <Roadway concrete={concreteTexture} x={15.6} z={-6.5} width={7.6} length={74} texture={verticalRoadTexture} />
+      <Roadway concrete={concreteTexture} x={-0.7} z={30.8} width={43} length={7.2} horizontal texture={horizontalRoadTexture} />
+      <Roadway concrete={concreteTexture} x={-0.7} z={-43.2} width={40.2} length={5.8} horizontal texture={horizontalRoadTexture} />
 
-      <Perimeter />
-      <EntranceGate />
+      <Perimeter concrete={concreteTexture} />
+      <EntranceGate concrete={concreteTexture} />
       <Trees />
       <Hills />
-      <CloudBank introPlaying={introPlaying} />
+      <CinematicClouds
+        introPlaying={introPlaying}
+        isMobile={isMobile}
+        flightPath={flightPath}
+        ambient={cloudClusters}
+      />
     </group>
   );
 }
@@ -127,12 +174,20 @@ function SkyDome() {
       uZenith: { value: new THREE.Color(scenePalette.skyZenith) },
       uMid: { value: new THREE.Color(scenePalette.skyMid) },
       uHorizon: { value: new THREE.Color(scenePalette.skyHorizon) },
+      uGround: { value: new THREE.Color(scenePalette.land) },
+      uSun: { value: new THREE.Color(scenePalette.sunlight) },
+      uSunDirection: { value: new THREE.Vector3(-84, 92, -62).normalize() },
     }),
     [],
   );
 
+  const meshRef = useRef<THREE.Mesh>(null);
+  useFrame(({ camera }) => {
+    meshRef.current?.position.copy(camera.position);
+  });
+
   return (
-    <mesh scale={420}>
+    <mesh ref={meshRef} scale={420} frustumCulled={false}>
       <sphereGeometry args={[1, 36, 24]} />
       <shaderMaterial
         uniforms={uniforms}
@@ -149,17 +204,70 @@ function SkyDome() {
           uniform vec3 uZenith;
           uniform vec3 uMid;
           uniform vec3 uHorizon;
+          uniform vec3 uGround;
+          uniform vec3 uSun;
+          uniform vec3 uSunDirection;
           varying vec3 vPosition;
           void main() {
             float height = clamp(normalize(vPosition).y, 0.0, 1.0);
-            vec3 color = mix(uHorizon, uMid, smoothstep(0.0, 0.34, height));
-            color = mix(color, uZenith, smoothstep(0.34, 0.95, height));
+            vec3 color = mix(uHorizon, uMid, smoothstep(0.0, 0.16, height));
+            color = mix(color, uZenith, smoothstep(0.08, 0.55, height));
+            float sunAmount = max(dot(normalize(vPosition), uSunDirection), 0.0);
+            color += uSun * (pow(sunAmount, 900.0) * 1.4 + pow(sunAmount, 18.0) * 0.22);
+            // Below the horizon, fade into hazy ground so the terrain edge does not stand out.
+            float depth = -normalize(vPosition).y;
+            color = mix(color, mix(uHorizon, uGround, 0.85), smoothstep(0.0, 0.22, depth));
             gl_FragColor = vec4(color, 1.0);
+            #include <colorspace_fragment>
           }
         `}
       />
     </mesh>
   );
+}
+
+function EnvironmentLighting() {
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+
+  useEffect(() => {
+    const target = createSkyEnvironment(gl, {
+      zenith: scenePalette.skyZenith,
+      horizon: scenePalette.skyHorizon,
+      ground: scenePalette.land,
+      sun: scenePalette.sunlight,
+    });
+    scene.environment = target.texture;
+    scene.environmentIntensity = 0.55;
+    return () => {
+      scene.environment = null;
+      target.dispose();
+    };
+  }, [gl, scene]);
+
+  return null;
+}
+
+/** Nothing that casts a shadow moves, so the shadow map is only drawn at start-up. */
+function StaticShadows() {
+  const gl = useThree((state) => state.gl);
+  const framesRemaining = useRef(8);
+
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false;
+    framesRemaining.current = 8;
+    return () => {
+      gl.shadowMap.autoUpdate = true;
+    };
+  }, [gl]);
+
+  useFrame(() => {
+    if (framesRemaining.current <= 0) return;
+    framesRemaining.current -= 1;
+    gl.shadowMap.needsUpdate = true;
+  });
+
+  return null;
 }
 
 function Roadway({
@@ -169,6 +277,7 @@ function Roadway({
   length,
   horizontal = false,
   texture,
+  concrete,
 }: {
   x: number;
   z: number;
@@ -176,6 +285,7 @@ function Roadway({
   length: number;
   horizontal?: boolean;
   texture: THREE.Texture;
+  concrete: THREE.Texture;
 }) {
   const dashCount = Math.max(5, Math.floor((horizontal ? width : length) / 5));
 
@@ -183,7 +293,7 @@ function Roadway({
     <group>
       <mesh position={[x, 0.07, z]} receiveShadow>
         <boxGeometry args={[width, 0.12, length]} />
-        <meshStandardMaterial map={texture} color="#FFFFFF" roughness={0.9} />
+        <meshStandardMaterial map={texture} bumpMap={texture} bumpScale={0.8} color="#FFFFFF" roughness={0.82} />
       </mesh>
       {Array.from({ length: dashCount }, (_, index) => {
         const distance = -((horizontal ? width : length) / 2) + 2.4 + index * 5;
@@ -204,60 +314,60 @@ function Roadway({
         receiveShadow
       >
         <boxGeometry args={horizontal ? [width, 0.18, 0.24] : [0.24, 0.18, length]} />
-        <meshStandardMaterial color={scenePalette.curb} roughness={0.78} />
+        <meshStandardMaterial map={concrete} bumpMap={concrete} color={scenePalette.curb} roughness={0.8} />
       </mesh>
       <mesh
         position={horizontal ? [x, 0.08, z + length / 2 + 0.12] : [x + width / 2 + 0.12, 0.08, z]}
         receiveShadow
       >
         <boxGeometry args={horizontal ? [width, 0.18, 0.24] : [0.24, 0.18, length]} />
-        <meshStandardMaterial color={scenePalette.curb} roughness={0.78} />
+        <meshStandardMaterial map={concrete} bumpMap={concrete} color={scenePalette.curb} roughness={0.8} />
       </mesh>
     </group>
   );
 }
 
-function Perimeter() {
+function Perimeter({ concrete }: { concrete: THREE.Texture }) {
   const wallColor = scenePalette.curb;
 
   return (
     <group>
       <mesh position={[0, 0.48, -49.6]} castShadow receiveShadow>
         <boxGeometry args={[74, 0.95, 0.4]} />
-        <meshStandardMaterial color={wallColor} roughness={0.78} />
+        <meshStandardMaterial map={concrete} bumpMap={concrete} color={wallColor} roughness={0.8} />
       </mesh>
       <mesh position={[-37.4, 0.48, -4]} castShadow receiveShadow>
         <boxGeometry args={[0.4, 0.95, 91.2]} />
-        <meshStandardMaterial color={wallColor} roughness={0.78} />
+        <meshStandardMaterial map={concrete} bumpMap={concrete} color={wallColor} roughness={0.8} />
       </mesh>
       <mesh position={[36.4, 0.48, -4]} castShadow receiveShadow>
         <boxGeometry args={[0.4, 0.95, 91.2]} />
-        <meshStandardMaterial color={wallColor} roughness={0.78} />
+        <meshStandardMaterial map={concrete} bumpMap={concrete} color={wallColor} roughness={0.8} />
       </mesh>
       <mesh position={[-29.6, 0.48, 41.6]} castShadow receiveShadow>
         <boxGeometry args={[15.6, 0.95, 0.4]} />
-        <meshStandardMaterial color={wallColor} roughness={0.78} />
+        <meshStandardMaterial map={concrete} bumpMap={concrete} color={wallColor} roughness={0.8} />
       </mesh>
       <mesh position={[12.1, 0.48, 41.6]} castShadow receiveShadow>
         <boxGeometry args={[48.6, 0.95, 0.4]} />
-        <meshStandardMaterial color={wallColor} roughness={0.78} />
+        <meshStandardMaterial map={concrete} bumpMap={concrete} color={wallColor} roughness={0.8} />
       </mesh>
     </group>
   );
 }
 
-function EntranceGate() {
+function EntranceGate({ concrete }: { concrete: THREE.Texture }) {
   return (
     <group>
       {[-21.4, -12.6].map((x) => (
         <group key={x} position={[x, 0, 41.6]}>
           <mesh position={[0, 1.65, 0]} castShadow>
             <boxGeometry args={[1.1, 3.3, 1.1]} />
-            <meshStandardMaterial color={scenePalette.curb} roughness={0.62} />
+            <meshStandardMaterial map={concrete} bumpMap={concrete} color={scenePalette.curb} roughness={0.66} />
           </mesh>
           <mesh position={[0, 3.75, 0]} castShadow>
             <boxGeometry args={[1.35, 0.26, 1.35]} />
-            <meshStandardMaterial color={brand.colors.gold} metalness={0.18} roughness={0.45} />
+            <meshStandardMaterial color={brand.colors.gold} metalness={0.75} roughness={0.32} />
           </mesh>
         </group>
       ))}
@@ -325,6 +435,16 @@ function Trees() {
       place(crownRightRef.current!, [0.58, 3.28, -0.26], [0.8, 0.84, 0.8]);
     });
 
+    const tint = new THREE.Color();
+    [crownRef.current!, crownLeftRef.current!, crownRightRef.current!].forEach((crown) => {
+      treeData.forEach((_, index) => {
+        const variation = ((index * 37) % 11) / 10;
+        tint.setRGB(0.86 + variation * 0.34, 0.9 + variation * 0.22, 0.86 + ((index * 17) % 7) / 40);
+        crown.setColorAt(index, tint);
+      });
+      if (crown.instanceColor) crown.instanceColor.needsUpdate = true;
+    });
+
     instances.forEach((instance) => {
       instance!.instanceMatrix.needsUpdate = true;
       instance!.computeBoundingSphere();
@@ -357,8 +477,8 @@ function Trees() {
   );
 }
 
-function createSurfaceTexture(baseColor: string, type: "grass" | "soil" | "asphalt") {
-  const resolution = 256;
+function createSurfaceTexture(baseColor: string, type: "grass" | "soil" | "asphalt" | "concrete") {
+  const resolution = 512;
   const canvas = document.createElement("canvas");
   canvas.width = resolution;
   canvas.height = resolution;
@@ -367,14 +487,15 @@ function createSurfaceTexture(baseColor: string, type: "grass" | "soil" | "aspha
 
   const base = new THREE.Color(baseColor);
   const image = context.createImageData(resolution, resolution);
-  let seed = type === "grass" ? 8731 : type === "soil" ? 4139 : 2819;
+  let seed = type === "grass" ? 8731 : type === "soil" ? 4139 : type === "concrete" ? 6007 : 2819;
+  const grain = type === "asphalt" ? 22 : type === "concrete" ? 16 : 32;
   const random = () => {
     seed = (seed * 1664525 + 1013904223) % 4294967296;
     return seed / 4294967296;
   };
 
   for (let index = 0; index < image.data.length; index += 4) {
-    const noise = (random() - 0.5) * (type === "asphalt" ? 18 : 30);
+    const noise = (random() - 0.5) * grain - (type === "concrete" ? grain / 2 : 0);
     image.data[index] = THREE.MathUtils.clamp(base.r * 255 + noise, 0, 255);
     image.data[index + 1] = THREE.MathUtils.clamp(base.g * 255 + noise, 0, 255);
     image.data[index + 2] = THREE.MathUtils.clamp(base.b * 255 + noise, 0, 255);
@@ -382,8 +503,8 @@ function createSurfaceTexture(baseColor: string, type: "grass" | "soil" | "aspha
   }
   context.putImageData(image, 0, 0);
 
-  if (type !== "asphalt") {
-    for (let index = 0; index < 900; index += 1) {
+  if (type === "grass" || type === "soil") {
+    for (let index = 0; index < 3600; index += 1) {
       const x = random() * resolution;
       const y = random() * resolution;
       context.globalAlpha = 0.12 + random() * 0.2;
@@ -401,7 +522,7 @@ function createSurfaceTexture(baseColor: string, type: "grass" | "soil" | "aspha
       context.lineTo(x + (random() - 0.5) * 3, y - 2 - random() * 5);
       context.stroke();
     }
-  } else {
+  } else if (type === "asphalt") {
     context.globalAlpha = 0.1;
     context.strokeStyle = "#C4C1B8";
     for (let index = 0; index < 320; index += 1) {
@@ -416,7 +537,7 @@ function createSurfaceTexture(baseColor: string, type: "grass" | "soil" | "aspha
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
 }
 
@@ -443,81 +564,3 @@ function Hills() {
   );
 }
 
-function CloudBank({ introPlaying }: { introPlaying: boolean }) {
-  return (
-    <group>
-      {cloudClusters.map(([x, y, z, scale], index) => (
-        <CloudCluster
-          key={index}
-          position={[x, y, z]}
-          scale={scale}
-          introPlaying={introPlaying}
-          index={index}
-        />
-      ))}
-    </group>
-  );
-}
-
-function CloudCluster({
-  position,
-  scale,
-  introPlaying,
-  index,
-}: {
-  position: [number, number, number];
-  scale: number;
-  introPlaying: boolean;
-  index: number;
-}) {
-  const clusterRef = useRef<THREE.Group>(null);
-  const materialRefs = useRef<Array<THREE.MeshStandardMaterial | null>>([]);
-  const motionAllowed = useMemo(
-    () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    [],
-  );
-
-  useFrame(({ camera }, delta) => {
-    const cluster = clusterRef.current;
-    if (!cluster) return;
-
-    if (motionAllowed) {
-      cluster.position.x += delta * (index % 2 === 0 ? 0.55 : -0.3);
-      if (cluster.position.x > 205) cluster.position.x = -205;
-      if (cluster.position.x < -205) cluster.position.x = 205;
-    }
-
-    const distance = camera.position.distanceTo(cluster.position);
-    const opacity = introPlaying
-      ? THREE.MathUtils.smoothstep(distance, 14, 46) * 0.25
-      : 0.1;
-    materialRefs.current.forEach((material) => {
-      if (material) material.opacity = opacity;
-    });
-  });
-
-  return (
-    <group ref={clusterRef} position={position} scale={scale}>
-      {[
-        [0, 0, 0, 12],
-        [-8, -1.5, -1, 9],
-        [7, 0.5, 1.5, 10],
-        [0.5, 2.8, 0, 8],
-      ].map(([x, y, z, radius], puffIndex) => (
-        <mesh key={puffIndex} position={[x, y, z]} scale={[1.45, 0.72, 1]}>
-          <sphereGeometry args={[radius, 16, 12]} />
-          <meshStandardMaterial
-            ref={(material) => {
-              materialRefs.current[puffIndex] = material;
-            }}
-            color={puffIndex === 2 ? scenePalette.cloudShade : scenePalette.cloud}
-            transparent
-            opacity={introPlaying ? 0.25 : 0.1}
-            roughness={1}
-            depthWrite={false}
-          />
-        </mesh>
-      ))}
-    </group>
-  );
-}

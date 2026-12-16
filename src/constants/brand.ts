@@ -13,11 +13,12 @@ export const brand = {
 } as const;
 
 export const scenePalette = {
-  skyZenith: "#263F5F",
-  skyMid: "#7896A8",
-  skyHorizon: "#D8B88C",
-  cloud: "#F5EBDD",
-  cloudShade: "#AAB4C0",
+  skyZenith: "#1F5FB0",
+  skyMid: "#649FDA",
+  skyHorizon: "#CADCEA",
+  sunlight: "#FFE0B5",
+  cloud: "#FFFDF8",
+  cloudShade: "#93A9C6",
   land: "#34442B",
   meadow: "#4A5D34",
   meadowLight: "#68764A",

@@ -63,8 +63,8 @@ const introPositionCurve = new THREE.CatmullRomCurve3(
 );
 const introTargetCurve = new THREE.CatmullRomCurve3(
   [
-    new THREE.Vector3(24, 110, 32),
-    new THREE.Vector3(16, 62, 18),
+    new THREE.Vector3(24, 226, 32),
+    new THREE.Vector3(16, 128, 18),
     new THREE.Vector3(5, 14, 4),
     new THREE.Vector3(0.5, 2, -2),
     cameraViews.hero.target.clone(),
@@ -73,12 +73,50 @@ const introTargetCurve = new THREE.CatmullRomCurve3(
   "centripetal",
   0.45,
 );
+const introFlightPath = introPositionCurve.getSpacedPoints(36);
 const introStartPosition = introPositionCurve.getPoint(0).toArray();
 const introStartTarget = introTargetCurve.getPoint(0).toArray();
 
+// Starts and settles gently, with most of the travel in the middle of the flight.
 function cinematicEase(progress: number) {
-  const easeOut = 1 - Math.pow(1 - progress, 2.4);
-  return progress * 0.35 + easeOut * 0.65;
+  return 0.5 - Math.cos(Math.PI * progress) / 2;
+}
+
+/** Swings the camera around its target instead of cutting straight through the scene. */
+function orbitTween(
+  camera: THREE.Camera,
+  controls: OrbitControlsImpl,
+  view: { position: THREE.Vector3; target: THREE.Vector3 },
+  duration: number,
+) {
+  const startTarget = controls.target.clone();
+  const start = new THREE.Spherical().setFromVector3(camera.position.clone().sub(startTarget));
+  const end = new THREE.Spherical().setFromVector3(view.position.clone().sub(view.target));
+  const turn = Math.atan2(Math.sin(end.theta - start.theta), Math.cos(end.theta - start.theta));
+  const current = new THREE.Spherical();
+  const progress = { value: 0 };
+  const apply = () => {
+    const t = progress.value;
+    current.set(
+      THREE.MathUtils.lerp(start.radius, end.radius, t),
+      THREE.MathUtils.lerp(start.phi, end.phi, t),
+      start.theta + turn * t,
+    );
+    controls.target.lerpVectors(startTarget, view.target, t);
+    camera.position.setFromSpherical(current).add(controls.target);
+    camera.lookAt(controls.target);
+  };
+
+  return gsap.to(progress, {
+    value: 1,
+    duration,
+    ease: "power3.inOut",
+    onUpdate: apply,
+    onComplete: () => {
+      apply();
+      controls.update();
+    },
+  });
 }
 
 export function MomithaScene(props: MomithaSceneProps) {
@@ -99,7 +137,7 @@ export function MomithaScene(props: MomithaSceneProps) {
 
   return (
     <Canvas
-      shadows
+      shadows="soft"
       dpr={[0.75, 1.3]}
       frameloop={pageVisible && canvasVisible ? "always" : "never"}
       camera={{ position: introStartPosition, fov: 44, near: 0.1, far: 520 }}
@@ -108,7 +146,7 @@ export function MomithaScene(props: MomithaSceneProps) {
       onCreated={({ gl }) => {
         gl.outputColorSpace = THREE.SRGBColorSpace;
         gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 1.12;
+        gl.toneMappingExposure = 1.18;
         if (typeof IntersectionObserver !== "undefined") {
           const observer = new IntersectionObserver(
             (entries) => setCanvasVisible(entries[0]?.isIntersecting ?? true),
@@ -145,7 +183,7 @@ function SceneContents({
       <AtmosphericFog introPlaying={introPlaying} />
       <PerformanceQuality />
       <ResponsiveCameraFov />
-      <MomithaEnvironment introPlaying={introPlaying} />
+      <MomithaEnvironment introPlaying={introPlaying} flightPath={introFlightPath} />
       <PlotParcels
         plots={momithaPlots}
         selectedPlotId={selectedPlotId}
@@ -231,6 +269,7 @@ function CameraDirector({
 }) {
   const { camera } = useThree();
   const previousZoomStep = useRef(zoomStep);
+  const viewTween = useRef<gsap.core.Tween | null>(null);
   const hasPlayedIntro = useRef(false);
   const prefersReducedMotion = useMemo(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -279,7 +318,7 @@ function CameraDirector({
     if (isReplay) {
       timeline.to(
         camera.position,
-        { ...introPositionCurve.getPoint(0), duration: 1.4, ease: "power2.in" },
+        { ...introPositionCurve.getPoint(0), duration: 1.4, ease: "power2.inOut" },
         0,
       );
       timeline.to(
@@ -287,7 +326,7 @@ function CameraDirector({
         {
           ...introTargetCurve.getPoint(0),
           duration: 1.4,
-          ease: "power2.in",
+          ease: "power2.inOut",
           onUpdate: () => camera.lookAt(controls.target),
         },
         0,
@@ -323,6 +362,7 @@ function CameraDirector({
     if (!controls) return;
 
     const cancelCameraMotion = () => {
+      viewTween.current?.kill();
       gsap.killTweensOf(camera.position);
       gsap.killTweensOf(controls.target);
     };
@@ -335,30 +375,18 @@ function CameraDirector({
     if (!controls || !sceneReady || introPlaying) return;
 
     const view = cameraViews[viewPreset];
-    const timeline = gsap.timeline();
-    timeline.to(
-      camera.position,
-      {
-        ...view.position,
-        duration: prefersReducedMotion ? 0 : 1.15,
-        ease: "power3.inOut",
-      },
-      0,
-    );
-    timeline.to(
-      controls.target,
-      {
-        ...view.target,
-        duration: prefersReducedMotion ? 0 : 1.15,
-        ease: "power3.inOut",
-        onUpdate: () => camera.lookAt(controls.target),
-        onComplete: () => controls.update(),
-      },
-      0,
-    );
+    if (prefersReducedMotion) {
+      camera.position.copy(view.position);
+      controls.target.copy(view.target);
+      camera.lookAt(controls.target);
+      controls.update();
+      return;
+    }
+    const tween = orbitTween(camera, controls, view, 1.35);
+    viewTween.current = tween;
 
     return () => {
-      timeline.kill();
+      tween.kill();
     };
   }, [
     camera,
@@ -410,6 +438,7 @@ function CameraDirector({
     if (!controls || !sceneReady || introPlaying || selectedPlotId === null) return;
     const plot = momithaPlots.find((candidate) => candidate.id === selectedPlotId);
     if (!plot) return;
+    viewTween.current?.kill();
 
     const target = new THREE.Vector3(plot.x, 0.2, plot.z);
     const offset = camera.position.clone().sub(controls.target);
