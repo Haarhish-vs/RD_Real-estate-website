@@ -19,7 +19,13 @@ import {
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import type { CameraPreset, MomithaSceneProps } from "@/components/3d/scenes/momitha-scene";
 import { momithaPlots } from "@/features/projects/momitha-data";
-import { PlotLeadModal, type PlotLeadKind } from "@/features/projects/plot-lead-modal";
+import type { PlotLeadKind } from "@/features/projects/plot-lead-modal";
+
+// The enquiry form and its validation libraries are only needed once a plot is chosen.
+const loadPlotLeadModal = () => import("@/features/projects/plot-lead-modal");
+const PlotLeadModal = dynamic(() => loadPlotLeadModal().then((module) => module.PlotLeadModal), {
+  ssr: false,
+});
 
 export function PropertyExplorer() {
   const [MomithaScene, setMomithaScene] = useState<ComponentType<MomithaSceneProps> | null>(null);
@@ -56,6 +62,10 @@ export function PropertyExplorer() {
     [selectedPlotId],
   );
   const isCinematic = introPlaying;
+
+  useEffect(() => {
+    if (selectedPlotId !== null) void loadPlotLeadModal().catch(() => undefined);
+  }, [selectedPlotId]);
 
   const completeIntro = useCallback(() => {
     setIntroPlaying(false);

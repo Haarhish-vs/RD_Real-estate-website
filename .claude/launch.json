@@ -1,0 +1,1 @@
+{"version":"0.0.1","configurations":[{"name":"rd-preview","runtimeExecutable":"npm","runtimeArgs":["run","start","--","-p","3100"],"port":3100},{"name":"rd-base","runtimeExecutable":"npm","runtimeArgs":["--prefix","C:/Users/HAARHISH/AppData/Local/Temp/claude/s/411827912991/scratchpad/base","run","start","--","-p","3101"],"port":3101}]}

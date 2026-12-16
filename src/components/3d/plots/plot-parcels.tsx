@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { invalidate } from "@react-three/fiber";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { brand, scenePalette } from "@/constants/brand";
 import type { PlotRecord } from "@/features/projects/momitha-data";
 
@@ -64,7 +66,7 @@ export function PlotParcels({
   );
 }
 
-function PlotParcel({
+const PlotParcel = memo(function PlotParcel({
   plot,
   selected,
   hovered,
@@ -99,7 +101,15 @@ function PlotParcel({
           : scenePalette.soil,
     );
     const emissiveColor = new THREE.Color(selected ? brand.colors.gold : brand.colors.midnight);
-    const timeline = gsap.timeline();
+    // An invisible ring would still cost a draw call, so it is only shown while needed.
+    if (selected || hovered) ring.visible = true;
+    const timeline = gsap.timeline({
+      onUpdate: () => invalidate(),
+      onComplete: () => {
+        ring.visible = selected || hovered;
+        invalidate();
+      },
+    });
     const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 0.32;
 
     timeline.to(
@@ -179,6 +189,7 @@ function PlotParcel({
 
       <mesh
         ref={ringRef}
+        visible={false}
         position={[0, 0.22, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
         scale={[0.82, 1, 0.82]}
@@ -197,7 +208,7 @@ function PlotParcel({
       <PlotEdge width={plot.width} depth={plot.depth} selected={selected} />
     </group>
   );
-}
+});
 
 // Height-only grain, so the hover and selection colours stay exactly as set.
 function createGroundBump() {
@@ -294,6 +305,7 @@ function createPlotLabels(plots: PlotRecord[]) {
   return { geometry, texture };
 }
 
+// The four kerbs of a plot are one mesh, so each plot costs one draw instead of four.
 function PlotEdge({
   width,
   depth,
@@ -303,35 +315,30 @@ function PlotEdge({
   depth: number;
   selected: boolean;
 }) {
-  const materialColor = selected ? brand.colors.lightGold : scenePalette.curb;
-  const edgeHeight = 0.15;
-  const edgeThickness = 0.16;
-  const positions: Array<[number, number, number]> = [
-    [0, 0.12, -depth / 2],
-    [0, 0.12, depth / 2],
-    [-width / 2, 0.12, 0],
-    [width / 2, 0.12, 0],
-  ];
-  const sizes: Array<[number, number, number]> = [
-    [width, edgeHeight, edgeThickness],
-    [width, edgeHeight, edgeThickness],
-    [edgeThickness, edgeHeight, depth],
-    [edgeThickness, edgeHeight, depth],
-  ];
+  const geometry = useMemo(() => {
+    const edgeHeight = 0.15;
+    const edgeThickness = 0.16;
+    const sides = [
+      new THREE.BoxGeometry(width, edgeHeight, edgeThickness).translate(0, 0.12, -depth / 2),
+      new THREE.BoxGeometry(width, edgeHeight, edgeThickness).translate(0, 0.12, depth / 2),
+      new THREE.BoxGeometry(edgeThickness, edgeHeight, depth).translate(-width / 2, 0.12, 0),
+      new THREE.BoxGeometry(edgeThickness, edgeHeight, depth).translate(width / 2, 0.12, 0),
+    ];
+    const merged = mergeGeometries(sides);
+    sides.forEach((side) => side.dispose());
+    return merged;
+  }, [depth, width]);
+
+  useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
-    <group>
-      {positions.map((position, index) => (
-        <mesh key={index} position={position} castShadow>
-          <boxGeometry args={sizes[index]} />
-          <meshStandardMaterial
-            color={materialColor}
-            emissive={selected ? brand.colors.gold : brand.colors.midnight}
-            emissiveIntensity={selected ? 0.28 : 0}
-            roughness={0.72}
-          />
-        </mesh>
-      ))}
-    </group>
+    <mesh geometry={geometry} castShadow>
+      <meshStandardMaterial
+        color={selected ? brand.colors.lightGold : scenePalette.curb}
+        emissive={selected ? brand.colors.gold : brand.colors.midnight}
+        emissiveIntensity={selected ? 0.28 : 0}
+        roughness={0.72}
+      />
+    </mesh>
   );
 }

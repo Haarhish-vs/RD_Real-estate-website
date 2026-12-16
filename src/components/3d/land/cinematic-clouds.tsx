@@ -31,7 +31,9 @@ const aspect = 0.6;
  */
 export function CinematicClouds({ introPlaying, isMobile, flightPath, ambient }: CinematicCloudsProps) {
   const gl = useThree((state) => state.gl);
-  const atlas = useMemo(() => bakeCloudAtlas(gl, isMobile ? 512 : 1024), [gl, isMobile]);
+  const scene = useThree((state) => state.scene);
+  const cloudAtlas = useMemo(() => createCloudAtlas(gl, isMobile ? 512 : 1024), [gl, isMobile]);
+  const atlas = cloudAtlas.target;
   const puffs = useMemo(() => createPuffs(flightPath, ambient, isMobile), [ambient, flightPath, isMobile]);
   const reducedMotion = useMemo(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -103,12 +105,16 @@ export function CinematicClouds({ introPlaying, isMobile, flightPath, ambient }:
     [atlas],
   );
 
+  // The scene waits for this promise before it starts drawing.
+  useEffect(() => {
+    scene.userData.cloudsReady = cloudAtlas.bake();
+  }, [cloudAtlas, scene]);
   useEffect(() => () => atlas.dispose(), [atlas]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
 
   useFrame(({ camera }, delta) => {
-    const step = Math.min(delta, 0.05);
+    const step = Math.min(delta, 0.2);
     const target = !reducedMotion && introPlaying ? 1 : 0;
     deckFade.current = THREE.MathUtils.damp(deckFade.current, target, 2.6, step);
     const showDeck = deckFade.current > 0.01;
@@ -219,7 +225,7 @@ function createPuffs(
  * Renders four lit cumulus shapes into a 2x2 atlas: red = sunlight, alpha = density.
  * Shape and lighting are separate passes so each shader stays small and quick to compile.
  */
-function bakeCloudAtlas(gl: THREE.WebGLRenderer, size: number) {
+function createCloudAtlas(gl: THREE.WebGLRenderer, size: number) {
   const shape = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false });
   const atlas = new THREE.WebGLRenderTarget(size, size, {
     depthBuffer: false,
@@ -318,17 +324,38 @@ function bakeCloudAtlas(gl: THREE.WebGLRenderer, size: number) {
   const quad = new THREE.Mesh(geometry, shapeMaterial);
   scene.add(quad);
 
-  const previous = gl.getRenderTarget();
-  gl.setRenderTarget(shape);
-  gl.render(scene, camera);
-  quad.material = lightMaterial;
-  gl.setRenderTarget(atlas);
-  gl.render(scene, camera);
-  gl.setRenderTarget(previous);
+  const draw = () => {
+    const previous = gl.getRenderTarget();
+    quad.material = shapeMaterial;
+    gl.setRenderTarget(shape);
+    gl.render(scene, camera);
+    quad.material = lightMaterial;
+    gl.setRenderTarget(atlas);
+    gl.render(scene, camera);
+    gl.setRenderTarget(previous);
+  };
 
-  geometry.dispose();
-  shapeMaterial.dispose();
-  lightMaterial.dispose();
-  shape.dispose();
-  return atlas;
+  let baking: Promise<void> | null = null;
+  const bake = () => {
+    if (baking) return baking;
+    // Compile both passes in the background, then render them once.
+    const passes = new THREE.Scene();
+    passes.add(new THREE.Mesh(geometry, shapeMaterial), new THREE.Mesh(geometry, lightMaterial));
+    const finish = () => {
+      draw();
+      geometry.dispose();
+      shapeMaterial.dispose();
+      lightMaterial.dispose();
+      shape.dispose();
+    };
+    // Programs differ per output, so compile while a render target is bound.
+    const previous = gl.getRenderTarget();
+    gl.setRenderTarget(atlas);
+    const compiling = gl.compileAsync(passes, camera);
+    gl.setRenderTarget(previous);
+    baking = compiling.then(finish, finish);
+    return baking;
+  };
+
+  return { target: atlas, bake };
 }

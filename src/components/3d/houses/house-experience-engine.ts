@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createSkyEnvironment } from "@/components/3d/shared/environment-lighting";
+import { mergeGroupMeshes, splitBoxFace } from "@/components/3d/houses/merge-meshes";
 
 import type {
   HouseCameraPreset,
@@ -288,6 +289,8 @@ export function createHouseExperience(
   renderer.toneMappingExposure = 1.08;
   // Shadows are redrawn only when the model changes, not on every camera move.
   renderer.shadowMap.autoUpdate = false;
+  // Error checking makes the page wait for each shader link; keep it for development only.
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -499,10 +502,10 @@ export function createHouseExperience(
   };
 
   // Brick walls get plaster on their room-facing side once the finishing stage starts.
-  const plasteredWalls: Array<{ mesh: THREE.Mesh; finished: THREE.Material[] }> = [];
+  let plasterFaces: THREE.Mesh[] = [];
   const setPlastered = (plastered: boolean) => {
-    plasteredWalls.forEach(({ mesh, finished }) => {
-      mesh.material = plastered ? finished : materials.brick;
+    plasterFaces.forEach((mesh) => {
+      mesh.material = plastered ? materials.warmCreamWall : materials.brick;
     });
   };
 
@@ -523,12 +526,8 @@ export function createHouseExperience(
       roomFace?: number,
     ) => {
       const mesh = makeMesh(new THREE.BoxGeometry(...size), material, position);
-      if (roomFace !== undefined) {
-        const finished: THREE.Material[] = Array.from({ length: 6 }, () => materials.brick);
-        finished[roomFace] = materials.warmCreamWall;
-        plasteredWalls.push({ mesh, finished });
-      }
       stageGroups.structure.add(mesh);
+      if (roomFace !== undefined) stageGroups.structure.add(splitBoxFace(mesh, roomFace));
     };
     addWall([0.24, 3, 10], [-4.1, 2, -0.2], materials.brick, 0);
     addWall([8.15, 3, 0.24], [-0.12, 2, -5.2], materials.brick, 4);
@@ -797,6 +796,7 @@ export function createHouseExperience(
   let evening = false;
   let freeWalk = false;
   let disposed = false;
+  let compiled = false;
   let frameId = 0;
   let frameScheduled = false;
   let pageVisible = document.visibilityState === "visible";
@@ -824,7 +824,7 @@ export function createHouseExperience(
   const preferredReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const clock = new THREE.Clock();
 
-  const canRender = () => !disposed && pageVisible && canvasVisible;
+  const canRender = () => compiled && !disposed && pageVisible && canvasVisible;
   const cancelFrame = () => {
     if (!frameScheduled) return;
     cancelAnimationFrame(frameId);
@@ -880,7 +880,6 @@ export function createHouseExperience(
     const config = roomConfigs[room];
     if (!config) return;
     ensureInteriorBuilt();
-    renderer.shadowMap.needsUpdate = true;
     if (freeWalk) setFreeWalk(false);
     selectedRoom = room;
     flyCameraTo(config.cameraPosition, config.target, 0.95);
@@ -1294,8 +1293,25 @@ export function createHouseExperience(
     },
   };
 
+  // Build the interior up front so its shaders compile now, not on the first visit indoors.
+  ensureInteriorBuilt();
+  // Combine pieces that share a material, keeping each construction stage separate.
+  const gates = stageGroups.compound.children.filter((child) => child instanceof THREE.Group);
+  [...Object.values(stageGroups), roofCutawayGroup, ...gates].forEach((group) => mergeGroupMeshes(group as THREE.Group));
+  plasterFaces = stageGroups.structure.children.filter(
+    (child): child is THREE.Mesh => child instanceof THREE.Mesh && child.userData.plaster === true,
+  );
+  stageGroups.interior.visible = false;
   applyConstructionProgress(0);
   constructionTime = 0;
-  scheduleFrame();
+  // Shaders compile in the background; the build sequence starts once they are ready.
+  const start = () => {
+    if (disposed) return;
+    compiled = true;
+    renderer.shadowMap.needsUpdate = true;
+    clock.getDelta();
+    scheduleFrame();
+  };
+  renderer.compileAsync(scene, camera).then(start, start);
   return controller;
 }

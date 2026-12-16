@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { CinematicClouds } from "@/components/3d/land/cinematic-clouds";
 import { createSkyEnvironment } from "@/components/3d/shared/environment-lighting";
@@ -261,8 +261,9 @@ function StaticShadows() {
     };
   }, [gl]);
 
-  useFrame(() => {
+  useFrame(({ invalidate }) => {
     if (framesRemaining.current <= 0) return;
+    invalidate();
     framesRemaining.current -= 1;
     gl.shadowMap.needsUpdate = true;
   });
@@ -288,6 +289,21 @@ function Roadway({
   concrete: THREE.Texture;
 }) {
   const dashCount = Math.max(5, Math.floor((horizontal ? width : length) / 5));
+  const dashesRef = useRef<THREE.InstancedMesh>(null);
+
+  // One instanced draw per road instead of one draw per lane marking.
+  useLayoutEffect(() => {
+    const dashes = dashesRef.current;
+    if (!dashes) return;
+    const matrix = new THREE.Matrix4();
+    for (let index = 0; index < dashCount; index += 1) {
+      const distance = -((horizontal ? width : length) / 2) + 2.4 + index * 5;
+      matrix.setPosition(horizontal ? x + distance : x, 0.137, horizontal ? z : z + distance);
+      dashes.setMatrixAt(index, matrix);
+    }
+    dashes.instanceMatrix.needsUpdate = true;
+    dashes.computeBoundingSphere();
+  }, [dashCount, horizontal, length, width, x, z]);
 
   return (
     <group>
@@ -295,20 +311,10 @@ function Roadway({
         <boxGeometry args={[width, 0.12, length]} />
         <meshStandardMaterial map={texture} bumpMap={texture} bumpScale={0.8} color="#FFFFFF" roughness={0.82} />
       </mesh>
-      {Array.from({ length: dashCount }, (_, index) => {
-        const distance = -((horizontal ? width : length) / 2) + 2.4 + index * 5;
-        const position: [number, number, number] = horizontal
-          ? [x + distance, 0.137, z]
-          : [x, 0.137, z + distance];
-        const args: [number, number, number] = horizontal ? [2.4, 0.025, 0.14] : [0.14, 0.025, 2.4];
-
-        return (
-          <mesh key={index} position={position}>
-            <boxGeometry args={args} />
-            <meshBasicMaterial color={scenePalette.roadMarking} />
-          </mesh>
-        );
-      })}
+      <instancedMesh ref={dashesRef} args={[undefined, undefined, dashCount]}>
+        <boxGeometry args={horizontal ? [2.4, 0.025, 0.14] : [0.14, 0.025, 2.4]} />
+        <meshBasicMaterial color={scenePalette.roadMarking} />
+      </instancedMesh>
       <mesh
         position={horizontal ? [x, 0.08, z - length / 2 - 0.12] : [x - width / 2 - 0.12, 0.08, z]}
         receiveShadow

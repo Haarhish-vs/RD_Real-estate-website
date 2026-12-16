@@ -1,7 +1,7 @@
 "use client";
 
 import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, invalidate, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import * as THREE from "three";
@@ -105,6 +105,7 @@ function orbitTween(
     controls.target.lerpVectors(startTarget, view.target, t);
     camera.position.setFromSpherical(current).add(controls.target);
     camera.lookAt(controls.target);
+    invalidate();
   };
 
   return gsap.to(progress, {
@@ -122,6 +123,14 @@ function orbitTween(
 export function MomithaScene(props: MomithaSceneProps) {
   const [pageVisible, setPageVisible] = useState(true);
   const [canvasVisible, setCanvasVisible] = useState(true);
+  const [compiled, setCompiled] = useState(false);
+  const { onReady } = props;
+  const readyRef = useRef(onReady);
+  readyRef.current = onReady;
+  const handleCompiled = useCallback(() => {
+    setCompiled(true);
+    readyRef.current();
+  }, []);
   const intersectionObserverRef = useRef<IntersectionObserver | null>(null);
 
   useEffect(() => {
@@ -139,7 +148,10 @@ export function MomithaScene(props: MomithaSceneProps) {
     <Canvas
       shadows="soft"
       dpr={[0.75, 1.3]}
-      frameloop={pageVisible && canvasVisible ? "always" : "never"}
+      // Nothing is drawn until shaders are ready; afterwards an idle view is only redrawn on change.
+      frameloop={
+        !compiled || !pageVisible || !canvasVisible ? "never" : props.introPlaying ? "always" : "demand"
+      }
       camera={{ position: introStartPosition, fov: 44, near: 0.1, far: 520 }}
       gl={{ antialias: true, powerPreference: "high-performance" }}
       fallback={<div className="scene-fallback">This device could not start the 3D view.</div>}
@@ -155,12 +167,59 @@ export function MomithaScene(props: MomithaSceneProps) {
           observer.observe(gl.domElement);
           intersectionObserverRef.current = observer;
         }
-        props.onReady();
       }}
     >
+      <ShaderSettings />
       <SceneContents {...props} />
+      {/* Last sibling, so every material and the environment exist before compiling. */}
+      <CompileScene onCompiled={handleCompiled} />
+      {compiled && pageVisible && canvasVisible && !props.introPlaying ? <CloudDrift /> : null}
     </Canvas>
   );
+}
+
+/** Error checking makes the page wait for each shader link; keep it for development only. */
+function ShaderSettings() {
+  const gl = useThree((state) => state.gl);
+  gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
+  return null;
+}
+
+/** Compiles shaders in the background so the opening flight starts without a freeze. */
+function CompileScene({ onCompiled }: { onCompiled: () => void }) {
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+  const camera = useThree((state) => state.camera);
+
+  useEffect(() => {
+    let active = true;
+    const finish = () => {
+      if (!active) return;
+      // One hidden-cost frame: draws the shadow map and uploads textures before motion starts.
+      gl.shadowMap.needsUpdate = true;
+      gl.render(scene, camera);
+      onCompiled();
+    };
+    Promise.resolve(scene.userData.cloudsReady)
+      .then(() => gl.compileAsync(scene, camera))
+      .then(finish, finish);
+    return () => {
+      active = false;
+    };
+  }, [camera, gl, onCompiled, scene]);
+
+  return null;
+}
+
+/** The faint high clouds move very slowly, so ten redraws a second keep them fluid. */
+function CloudDrift() {
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => invalidate(), 100);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return null;
 }
 
 function SceneContents({
@@ -181,7 +240,8 @@ function SceneContents({
     <>
       <fogExp2 attach="fog" args={[scenePalette.skyHorizon, 0.00185]} />
       <AtmosphericFog introPlaying={introPlaying} />
-      <PerformanceQuality />
+      {/* Measures frame rate only while frames are continuous. */}
+      {introPlaying ? <PerformanceQuality /> : null}
       <ResponsiveCameraFov />
       <MomithaEnvironment introPlaying={introPlaying} flightPath={introFlightPath} />
       <PlotParcels
@@ -241,6 +301,7 @@ function ResponsiveCameraFov() {
     if (camera.fov === fov) return;
     camera.fov = fov;
     camera.updateProjectionMatrix();
+    invalidate();
   }, [camera, size.width]);
 
   return null;
@@ -287,6 +348,7 @@ function CameraDirector({
       controls.target.copy(cameraViews.hero.target);
       camera.lookAt(controls.target);
       controls.update();
+      invalidate();
       return;
     }
 
@@ -410,7 +472,7 @@ function CameraDirector({
     offset.multiplyScalar(zoomingIn ? 0.78 : 1.28);
     offset.setLength(THREE.MathUtils.clamp(offset.length(), 22, 175));
     const destination = target.clone().add(offset);
-    const timeline = gsap.timeline();
+    const timeline = gsap.timeline({ onUpdate: () => invalidate() });
     timeline.to(camera.position, {
       x: destination.x,
       y: destination.y,
@@ -445,7 +507,7 @@ function CameraDirector({
     if (offset.length() > 54) offset.setLength(54);
     const destination = target.clone().add(offset);
     destination.y = Math.max(destination.y, 20);
-    const timeline = gsap.timeline();
+    const timeline = gsap.timeline({ onUpdate: () => invalidate() });
     timeline.to(
       camera.position,
       {
