@@ -2256,31 +2256,8 @@ p {
   font-size: var(--rd-text-sm);
 }
 
-.location-panel dl {
-  margin: 28px 0;
-  border-top: 1px solid var(--rd-line-gold);
-}
-
-.location-panel dl > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--rd-line-gold);
-}
-
-.location-panel dt {
-  color: var(--rd-muted);
-  font-size: var(--rd-text-2xs);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-
-.location-panel dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
+.location-panel .button {
+  margin-top: 28px;
 }
 
 @media (max-width: 900px) {

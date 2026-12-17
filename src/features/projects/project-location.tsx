@@ -25,16 +25,6 @@ export function ProjectLocation() {
             <MapPin aria-hidden="true" className="location-pin" size={28} />
             <h3>{name}</h3>
             <p>{location}</p>
-            <dl>
-              <div>
-                <dt>Latitude</dt>
-                <dd>{coordinates.latitude.toFixed(6)}° N</dd>
-              </div>
-              <div>
-                <dt>Longitude</dt>
-                <dd>{coordinates.longitude.toFixed(6)}° E</dd>
-              </div>
-            </dl>
             <a className="button button-gold" href={directionsUrl} rel="noopener noreferrer" target="_blank">
               Get Directions <Navigation aria-hidden="true" size={15} />
               <span className="sr-only"> (opens Google Maps in a new tab)</span>
