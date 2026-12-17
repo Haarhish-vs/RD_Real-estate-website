@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
+import { ProjectLocation } from "@/features/projects/project-location";
 import { PropertyExplorer } from "@/features/projects/property-explorer";
 import { SiteHeader } from "@/components/navigation/site-header";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -197,6 +198,7 @@ function HomeContent({ cms }: { cms: HomepageContentData }) {
           </div>
           <PropertyExplorer />
         </section>
+        <ProjectLocation />
         {cms.projects.length ? (
           <section aria-labelledby="featured-projects-title" className="cms-home-section">
             <div className="cms-home-section-inner">
