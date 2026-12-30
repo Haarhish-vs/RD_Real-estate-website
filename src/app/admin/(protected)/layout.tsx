@@ -46,14 +46,14 @@ export default async function ProtectedAdminLayout({
             </p>
           </div>
         </div>
-        <nav aria-label="Admin sections" className="flex gap-1 overflow-x-auto px-3 pb-3 lg:block lg:space-y-1 lg:px-3">
+        <nav aria-label="Admin sections" className="flex flex-wrap gap-1 px-3 pb-3 lg:block lg:space-y-1 lg:px-3">
           {sections.map(({ href, label, icon: Icon }) => (
             <Link
               className="flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-[#62655f] transition hover:bg-[#f4f3ef] hover:text-[#20231f] lg:w-full"
               href={href}
               key={href}
             >
-              {Icon ? <Icon aria-hidden="true" size={16} /> : <span className="w-4" />}
+              {Icon ? <Icon aria-hidden="true" size={16} /> : <span className="hidden w-4 lg:block" />}
               <span>{label}</span>
             </Link>
           ))}

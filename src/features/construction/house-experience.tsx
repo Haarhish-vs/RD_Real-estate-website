@@ -565,20 +565,6 @@ function Spec({ label, value }: { label: string; value: string }) {
   return <div className="house-spec"><span>{label}</span><strong>{value}</strong></div>;
 }
 
-function HouseEmblem() {
-  return (
-    <svg className="house-emblem-svg" viewBox="0 0 120 120" fill="none" aria-hidden="true">
-      <circle cx="60" cy="60" r="54" stroke="#C99A38" strokeWidth="2.5" fill="#111C32" />
-      <path d="M26 62L60 32L94 62" stroke="#E8C875" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M36 58L60 38L84 58" stroke="#C99A38" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="46" y="24" width="8" height="16" fill="#C99A38" rx="1" />
-      <rect x="57" y="19" width="9" height="21" fill="#E8C875" rx="1" />
-      <text x="60" y="80" textAnchor="middle" fill="#F5F2EA" fontFamily="Cormorant Garamond, serif" fontWeight="700" fontSize="27" letterSpacing="1">RD</text>
-      <text x="60" y="94" textAnchor="middle" fill="#E8C875" fontFamily="Manrope, sans-serif" fontWeight="600" fontSize="7.5" letterSpacing="2">HOMES</text>
-    </svg>
-  );
-}
-
 function HouseHeaderEmblem() {
   return (
     <svg className="house-brand-emblem" viewBox="0 0 120 120" fill="none" aria-hidden="true">

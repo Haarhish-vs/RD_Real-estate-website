@@ -2278,3 +2278,35 @@ p {
     border-left: 0;
   }
 }
+
+/* Phones: blur layers are costly to repaint over the live 3D view, form text below 16px
+   makes iOS zoom the page, and small links are hard to tap. */
+@media (max-width: 760px) {
+  .primary-navigation,
+  .plot-inspector.is-open,
+  .lead-modal-overlay,
+  .scene-controls,
+  .scene-controls *,
+  .scene-caption,
+  .site-header {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .footer-brand,
+  .cms-footer-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+
+  .scene-loading {
+    padding-top: 55%;
+  }
+}

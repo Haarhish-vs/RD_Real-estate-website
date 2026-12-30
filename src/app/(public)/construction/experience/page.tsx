@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { HouseExperience } from "@/features/construction/house-experience";
 import { getPublicPageMetadata } from "@/lib/site/metadata";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { responsiveImage } from "@/lib/utils/image";
 
 export const dynamic = "force-dynamic";
 
@@ -112,7 +113,7 @@ async function ConstructionContent() {
                     const modelUrl = safeMediaUrl(design.model_3d_url);
                     return (
                       <article className="cms-house-card" key={design.id}>
-                        {thumbnail ? <img alt="" height={400} loading="lazy" src={thumbnail} width={640} /> : null}
+                        {thumbnail ? <img alt="" decoding="async" height={400} loading="lazy" width={640} {...responsiveImage(thumbnail, "(max-width: 760px) 100vw, 420px")} /> : null}
                         <div>
                           <h3>{design.name}</h3>
                           {design.description ? <p>{design.description}</p> : null}

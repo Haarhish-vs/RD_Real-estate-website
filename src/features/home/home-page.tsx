@@ -7,6 +7,7 @@ import { PropertyExplorer } from "@/features/projects/property-explorer";
 import { SiteHeader } from "@/components/navigation/site-header";
 import { MagilzhShowcase } from "@/features/magilzh/magilzh-showcase";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { responsiveImage } from "@/lib/utils/image";
 import type { Database, Json } from "@/types/database";
 
 type HomepageSection = Pick<
@@ -213,7 +214,7 @@ function HomeContent({ cms }: { cms: HomepageContentData }) {
                   const image = safeMediaUrl(project.cover_image_url);
                   return (
                     <article className="cms-project-card" key={project.id}>
-                      {image ? <img alt="" height={500} loading="lazy" src={image} width={800} /> : null}
+                      {image ? <img alt="" decoding="async" height={500} loading="lazy" width={800} {...responsiveImage(image, "(max-width: 760px) 100vw, 420px")} /> : null}
                       <div>
                         <p>{project.project_type}</p>
                         <h3>{project.name}</h3>
@@ -258,7 +259,7 @@ function HomeContent({ cms }: { cms: HomepageContentData }) {
                       {item.media_type === "video" ? (
                         <video controls preload="none" poster={safeMediaUrl(item.thumbnail_url ?? null) ?? undefined} src={url} />
                       ) : (
-                        <img alt={item.title ?? "RD Homes project"} height={600} loading="lazy" src={url} width={800} />
+                        <img alt={item.title ?? "RD Homes project"} decoding="async" height={600} loading="lazy" width={800} {...responsiveImage(url, "(max-width: 760px) 100vw, 420px")} />
                       )}
                       {item.title ? <p>{item.title}</p> : null}
                     </article>

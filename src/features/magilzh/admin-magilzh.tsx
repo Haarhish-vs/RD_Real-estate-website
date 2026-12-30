@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Check, Pencil, Plus, Trash2, Upload } from "lucide-react";
 
+import { responsiveImage } from "@/lib/utils/image";
 import type { MagilzhHouse, MagilzhSection } from "@/lib/magilzh/houses";
 
 type Draft = { id: string; name: string; description: string; images: [string, string]; isNew: boolean };
@@ -237,7 +238,7 @@ export default function AdminMagilzh() {
             {draft.images.map((url, slot) => (
               <div className="rounded-xl border border-dashed border-[#cfcac0] bg-[#faf9f6] p-4" key={slot}>
                 <p className="mb-3 text-sm font-medium">Image {slot + 1}{slot === 1 ? " (optional)" : ""}</p>
-                {url ? <img alt={`House image ${slot + 1}`} className="mb-3 aspect-[4/3] w-full rounded-lg object-cover" src={url} /> : null}
+                {url ? <img alt={`House image ${slot + 1}`} className="mb-3 aspect-[4/3] w-full rounded-lg object-cover" {...responsiveImage(url, "(max-width: 760px) 100vw, 420px")} /> : null}
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#d6d3cb] px-4 py-2 text-sm hover:border-[#9b7a42]">
                     <Upload aria-hidden="true" size={15} /> {url ? "Replace" : "Choose image"}
@@ -281,7 +282,7 @@ export default function AdminMagilzh() {
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {houses.map((house) => (
             <li className="overflow-hidden rounded-2xl border border-[#e7e5df] bg-white shadow-sm" key={house.id}>
-              <img alt={house.name} className="aspect-[4/3] w-full object-cover" src={house.images[0]} />
+              <img alt={house.name} className="aspect-[4/3] w-full object-cover" loading="lazy" {...responsiveImage(house.images[0], "(max-width: 760px) 100vw, 420px")} />
               <div className="space-y-3 p-4">
                 <div>
                   <p className="text-sm font-medium">{house.name}</p>

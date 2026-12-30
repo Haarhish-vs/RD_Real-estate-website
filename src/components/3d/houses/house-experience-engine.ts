@@ -780,17 +780,7 @@ export function createHouseExperience(
     addInteriorMesh(new THREE.CylinderGeometry(0.18, 0.14, 0.12, 16), materials.waterTankWhite, [2.65, floorY + 0.82, -1.92]);
   };
 
-  const stageDescriptions = [
-    { max: 0.18, title: "Stage 1: Empty Reddish-Brown Residential Plot (1,495 Sq.Ft.)" },
-    { max: 0.36, title: "Stage 2: Excavation, Concrete Plinth & Submersible CRI Bore" },
-    { max: 0.58, title: "Stage 3: RCC Columns, Brick Masonry & Roof Slab" },
-    { max: 0.78, title: "Stage 4: Staircase, Geometric X-Lattice Tower & Parapet" },
-    { max: 0.92, title: "Stage 5: Teak Wood Cladding, Slate Portico & Exterior Finishes" },
-    { max: 1.01, title: "Stage 6: Four-Side Compound Wall, MS Gate & Final Reveal" },
-  ];
-
   let currentMode: HouseExperienceMode = "construction";
-  let selectedRoom: HouseRoomKey = "living";
   let constructionTime = 0;
   let constructionPlaying = true;
   let evening = false;
@@ -881,7 +871,6 @@ export function createHouseExperience(
     if (!config) return;
     ensureInteriorBuilt();
     if (freeWalk) setFreeWalk(false);
-    selectedRoom = room;
     flyCameraTo(config.cameraPosition, config.target, 0.95);
   };
 

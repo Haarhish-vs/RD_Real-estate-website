@@ -3,6 +3,8 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { responsiveImage } from "@/lib/utils/image";
+
 export function HouseSlider({ name, images }: { name: string; images: string[] }) {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
@@ -25,7 +27,7 @@ export function HouseSlider({ name, images }: { name: string; images: string[] }
         ref={track}
       >
         {images.map((url, position) => (
-          <img alt={`${name}, view ${position + 1}`} key={url} loading="lazy" src={url} />
+          <img alt={`${name}, view ${position + 1}`} decoding="async" height={600} key={url} loading="lazy" width={800} {...responsiveImage(url, "(max-width: 760px) 100vw, 420px")} />
         ))}
       </div>
       {images.length > 1 ? (
