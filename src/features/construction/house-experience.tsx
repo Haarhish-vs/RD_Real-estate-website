@@ -521,7 +521,7 @@ export function HouseExperience() {
               <div className="house-enquiry-submit-row">
                 <div className="house-sales-contact">
                   <strong>Direct Sales Desk</strong>
-                  <a href="tel:+919944353041">9944353041</a> · <a href="tel:+919443258645">9443258645</a>
+                  <a href="tel:+919944353041">9944353041</a> · <a href="tel:+919443265258">9443265258</a>
                 </div>
                 <button className="house-primary-button" type="submit" disabled={enquiryBusy}>
                   {enquiryBusy ? "Preparing..." : "Submit Enquiry"}
