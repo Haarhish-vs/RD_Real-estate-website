@@ -8,6 +8,7 @@ import { preloadHouseExperienceEngine } from "@/components/3d/houses/house-exper
 
 const navigation = [
   { href: "#explore", label: "Momitha Avenue" },
+  { href: "#magilzh", label: "Magilzh Constructions" },
   { href: "/construction/experience", label: "3D House Experience" },
 ];
 
