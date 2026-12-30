@@ -384,7 +384,7 @@ export default function AdminCollection({ config }: { config: AdminCollectionCon
           <p className="mt-3 max-w-2xl text-sm leading-6 text-[#74766f]">{config.description}</p>
         </div>
         <button
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#242820] px-5 py-3 text-sm text-white transition hover:bg-[#41473b]"
+          className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#242820] px-5 py-3 text-sm text-white transition hover:bg-[#41473b]"
           onClick={startCreate}
           type="button"
         >

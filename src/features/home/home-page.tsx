@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ProjectLocation } from "@/features/projects/project-location";
 import { PropertyExplorer } from "@/features/projects/property-explorer";
 import { SiteHeader } from "@/components/navigation/site-header";
+import { MagilzhShowcase } from "@/features/magilzh/magilzh-showcase";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Database, Json } from "@/types/database";
 
@@ -199,6 +200,9 @@ function HomeContent({ cms }: { cms: HomepageContentData }) {
           <PropertyExplorer />
         </section>
         <ProjectLocation />
+        <Suspense fallback={null}>
+          <MagilzhShowcase />
+        </Suspense>
         {cms.projects.length ? (
           <section aria-labelledby="featured-projects-title" className="cms-home-section">
             <div className="cms-home-section-inner">

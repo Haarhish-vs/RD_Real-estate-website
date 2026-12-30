@@ -13,6 +13,7 @@ const sections = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/projects", label: "Projects" },
   { href: "/admin/construction", label: "Construction" },
+  { href: "/admin/magilzh", label: "Magilzh Constructions" },
   { href: "/admin/experience", label: "3D Experience" },
   { href: "/admin/homepage", label: "Homepage" },
   { href: "/admin/services", label: "Services" },
