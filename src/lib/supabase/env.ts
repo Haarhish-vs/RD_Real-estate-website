@@ -47,7 +47,9 @@ export function getSupabaseEnvironment(): SupabaseEnvironment {
 }
 
 export function getWhatsAppNumber(): string {
-  const whatsappNumber = requiredServerEnvironmentVariable("WHATSAPP_NUMBER");
+  // Accept "+91 98765 43210" or a bare 10-digit Indian mobile number as well as digits only.
+  const digits = requiredServerEnvironmentVariable("WHATSAPP_NUMBER").replace(/\D/g, "");
+  const whatsappNumber = digits.length === 10 ? `91${digits}` : digits;
   if (!/^[1-9]\d{7,14}$/.test(whatsappNumber)) {
     throw new Error("WHATSAPP_NUMBER must use international format with digits only");
   }

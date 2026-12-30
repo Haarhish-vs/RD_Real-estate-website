@@ -45,7 +45,9 @@ export async function POST(request: Request) {
     `Interest: ${interestLabels[interest]}`,
   ].join("\n");
 
+  let whatsappUrl: string | null = null;
   try {
+    whatsappUrl = createWhatsAppUrl(message);
     const client = createSupabaseServiceClient();
     const { error } = await client.from("enquiries").insert({
       full_name: fullName,
@@ -61,14 +63,14 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: "We could not save your enquiry. Continue on WhatsApp to send it directly.",
-          whatsappUrl: createWhatsAppUrl(message),
+          whatsappUrl,
         },
         { status: 503, headers: { "Cache-Control": "no-store" } },
       );
     }
 
     return NextResponse.json(
-      { whatsappUrl: createWhatsAppUrl(message) },
+      { whatsappUrl },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
@@ -77,7 +79,7 @@ export async function POST(request: Request) {
       error instanceof Error ? error.message : "Unknown server error",
     );
     return NextResponse.json(
-      { error: "Enquiry service is temporarily unavailable" },
+      { error: "Enquiry service is temporarily unavailable", ...(whatsappUrl ? { whatsappUrl } : {}) },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }

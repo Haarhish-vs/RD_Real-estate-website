@@ -207,7 +207,8 @@ export function HouseExperience() {
         error?: string;
         whatsappUrl?: string;
       };
-      if (!response.ok || !result.whatsappUrl) {
+      // The server still returns the link when only saving failed, so the visitor can send it.
+      if (!result.whatsappUrl) {
         throw new Error(result.error ?? "We could not prepare your enquiry.");
       }
 
@@ -216,6 +217,9 @@ export function HouseExperience() {
       form.reset();
       if (popup && !popup.closed) {
         popup.location.replace(result.whatsappUrl);
+      } else {
+        // Phones often block the new tab, so open WhatsApp from this one.
+        window.location.assign(result.whatsappUrl);
       }
     } catch (error) {
       popup?.close();
